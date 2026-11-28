@@ -16,7 +16,7 @@ export const SCREENS: Screen[] = [
   { href: '/player', label: 'Player', icon: UserRound },
   { href: '/compare', label: 'Compare', icon: Scale },
   { href: '/recommend', label: 'Picks', icon: ListOrdered },
-  { href: '/teams', label: 'Teams', icon: Users, also: ['/matchup', '/rivalry'] },
+  { href: '/teams', label: 'Teams', icon: Users, also: ['/matchup', '/rivalry', '/friends', '/invite'] },
 ];
 
 const COMPETITIONS: { value: Competition; label: string }[] = [

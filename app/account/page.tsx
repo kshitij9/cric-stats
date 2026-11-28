@@ -137,7 +137,8 @@ function Signed({ user, refresh }: { user: Account; refresh: () => Promise<void>
 
       <Card title="Delete account">
         <p className="text-sm text-zinc-400">
-          Removes your name, email address, sign-ins and teams from the app. This cannot be undone.
+          Removes your name, email address, sign-ins, teams and friendships from the app. Copies
+          friends made of your teams stay theirs. This cannot be undone.
         </p>
         <div className="flex flex-wrap gap-2">
           {confirming ? (

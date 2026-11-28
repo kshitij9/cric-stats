@@ -37,13 +37,14 @@ export default function MatchupPage() {
   return (
     <>
       <PageHeader icon={Swords} title="Matchup">
-        Set two sides against each other, your own teams or the franchises&rsquo; latest line-ups:
-        which has batted and bowled better, who has had the better of whom, and how a ground plays.
+        Set two sides against each other, your own teams, your friends&rsquo; or the franchises&rsquo;
+        latest line-ups: which has batted and bowled better, who has had the better of whom, and how
+        a ground plays.
         These are records of past matches. It does not predict a result.
       </PageHeader>
       <div className="flex flex-wrap gap-2">
         <Link href="/teams" className={SECONDARY}>
-          <ArrowLeft size={14} aria-hidden /> Your teams
+          <ArrowLeft size={14} aria-hidden /> Teams
         </Link>
         <Link href="/rivalry" className={SECONDARY}>
           Franchise rivalries
@@ -87,18 +88,21 @@ function Chosen() {
     router.replace(`/matchup?${query}`, { scroll: false });
   };
 
-  const mine: Option[] = (teams.data ?? []).map((t) => ({
+  const saved: (Option & { friends: boolean })[] = (teams.data ?? []).map((t) => ({
     key: String(t.team_id),
-    label: t.name,
+    label: t.owner ? `${t.name} (${t.owner.name})` : t.name,
     version: String(t.version),
+    friends: Boolean(t.owner),
   }));
+  const mine = saved.filter((o) => !o.friends);
+  const theirs = saved.filter((o) => o.friends);
   const lineUps: Option[] = (franchises.data ?? []).map((f) => ({
     key: franchiseKey(f.team),
     label: `${f.team} (${day(f.last_match)})`,
     version: f.last_match,
   }));
   // an address may name a team since deleted, or somebody else's
-  const find = (key: string) => [...mine, ...lineUps].find((o) => o.key === key);
+  const find = (key: string) => [...saved, ...lineUps].find((o) => o.key === key);
   const a = find(choice.a);
   const b = choice.b === choice.a ? undefined : find(choice.b);
   const listed = teams.data !== null && franchises.data !== null;
@@ -176,6 +180,7 @@ function Chosen() {
           <TeamSelect
             label="First team"
             mine={mine}
+            theirs={theirs}
             lineUps={lineUps}
             value={a}
             taken={b}
@@ -184,6 +189,7 @@ function Chosen() {
           <TeamSelect
             label="Second team"
             mine={mine}
+            theirs={theirs}
             lineUps={lineUps}
             value={b}
             taken={a}
@@ -196,7 +202,7 @@ function Chosen() {
             <SignInButton signInAt={me.signInAt!} quiet />
           </div>
         )}
-        {me?.user && teams.data?.length === 0 && (
+        {me?.user && teams.data && mine.length === 0 && (
           <p className="text-xs text-zinc-400">
             <Link className="underline hover:text-sky-300" href="/teams">
               Make a team of your own
@@ -335,6 +341,7 @@ function Chosen() {
 function TeamSelect({
   label,
   mine,
+  theirs,
   lineUps,
   value,
   taken,
@@ -342,6 +349,7 @@ function TeamSelect({
 }: {
   label: string;
   mine: Option[];
+  theirs: Option[];
   lineUps: Option[];
   value: Option | undefined;
   taken: Option | undefined; // chosen on the other side
@@ -371,6 +379,7 @@ function TeamSelect({
       >
         <option value="">Choose a team</option>
         {group('Your teams', mine)}
+        {group('Friends’ teams', theirs)}
         {group('Franchises, latest line-up', lineUps)}
       </select>
     </div>

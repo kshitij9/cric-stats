@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Pencil, Swords, Trash2, Users } from 'lucide-react';
+import { Copy, Lock, Pencil, Swords, Trash2, Users, UsersRound } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
@@ -10,6 +10,7 @@ import { Card, Empty, ErrorNote, Loading, PageHeader, PRIMARY, SECONDARY } from 
 import { useJson } from '@/hooks/useJson';
 import { day } from '@/lib/dates';
 import { send } from '@/lib/team-client';
+import { freeName, matchWithMine } from '@/lib/team-names';
 import {
   NAME_LENGTH,
   TEAM_SIZE,
@@ -24,12 +25,16 @@ export default function TeamsPage() {
     <>
       <PageHeader icon={Users} title="Teams">
         Put together IPL sides of your own, from scratch or starting from a franchise. They are saved
-        to your account, so you can reach them from any device. See how one matches up at a ground
-        against another, or against a franchise.
+        to your account, so you can reach them from any device, and your friends can see them unless
+        you set one to &ldquo;Only me&rdquo;. See how a team matches up at a ground against another,
+        a friend&rsquo;s or a franchise.
       </PageHeader>
       <div className="flex flex-wrap gap-2">
         <Link href="/matchup" className={SECONDARY}>
           <Swords size={14} aria-hidden /> Matchup
+        </Link>
+        <Link href="/friends" className={SECONDARY}>
+          <UsersRound size={14} aria-hidden /> Friends
         </Link>
         <Link href="/rivalry" className={SECONDARY}>
           Franchise rivalries
@@ -44,16 +49,6 @@ export default function TeamsPage() {
   );
 }
 
-/** `name`, or `name (2)` and so on if it is taken. */
-function freeName(name: string, teams: TeamListing[]) {
-  const taken = new Set(teams.map((t) => t.name.toLowerCase()));
-  for (let n = 1; ; n++) {
-    const suffix = n === 1 ? '' : ` (${n})`;
-    const candidate = [...name].slice(0, NAME_LENGTH - suffix.length).join('') + suffix;
-    if (!taken.has(candidate.toLowerCase())) return candidate;
-  }
-}
-
 function Teams() {
   // asked again, under a new address, after every change
   const [changes, setChanges] = useState(0);
@@ -65,12 +60,14 @@ function Teams() {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState('');
 
   /** One change at a time; the list is read again whether or not it worked. */
   const change = async (work: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
     setError(null);
+    setCopied('');
     try {
       await work();
     } catch (err) {
@@ -84,16 +81,30 @@ function Teams() {
   if (list.error) return <ErrorNote>{list.error}</ErrorNote>;
   if (!teams) return <Loading />;
 
+  const mine = teams.filter((t) => !t.owner);
+  // listed friend by friend, so each one's teams are together
+  const theirs = teams.filter((t) => t.owner);
+  const friends = [...new Map(theirs.map((t) => [t.owner!.id, t.owner!])).values()];
+
+  const copyFriends = (team: TeamListing) =>
+    change(async () => {
+      const made = await send<Team>('POST', '/api/teams', {
+        name: freeName(team.name, teams),
+        players: team.players,
+      });
+      setCopied(`Copied to your teams as ${made.name}.`);
+    });
+
   return (
     <>
       {error && <ErrorNote>{error}</ErrorNote>}
       <NewTeam teams={teams} busy={busy} change={change} />
       <Card title="Your teams">
-        {teams.length === 0 ? (
+        {mine.length === 0 ? (
           <Empty>No teams yet. Make one above.</Empty>
         ) : (
           <ul className="grid gap-3 md:grid-cols-2">
-            {teams.map((team) => (
+            {mine.map((team) => (
               <TeamCard
                 key={team.team_id}
                 team={team}
@@ -103,6 +114,8 @@ function Teams() {
                     await send<Team>('POST', '/api/teams', {
                       name: freeName(`${team.name} copy`, teams),
                       players: team.players,
+                      // a copy of a team kept to yourself is kept too
+                      visibility: team.visibility,
                     });
                   })
                 }
@@ -114,6 +127,51 @@ function Teams() {
               />
             ))}
           </ul>
+        )}
+      </Card>
+      <Card title="Friends&rsquo; teams">
+        {/* not role="status", which on these screens marks something still on its way */}
+        <p aria-live="polite" className={copied ? 'text-xs text-emerald-300' : 'sr-only'}>
+          {copied}
+        </p>
+        {friends.length === 0 ? (
+          <Empty>
+            No teams from friends yet.
+            <Link href="/friends" className={SECONDARY}>
+              Invite a friend
+            </Link>
+          </Empty>
+        ) : (
+          friends.map((friend) => (
+            <section key={friend.id} aria-label={`Teams of ${friend.name}`} className="space-y-2">
+              <h3 className="break-words text-sm font-semibold text-zinc-300">{friend.name}</h3>
+              <ul className="grid gap-3 md:grid-cols-2">
+                {theirs
+                  .filter((t) => t.owner!.id === friend.id)
+                  .map((team) => (
+                    <li
+                      key={team.team_id}
+                      className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-4"
+                    >
+                      <Summary team={team} />
+                      <div className="flex flex-wrap gap-2">
+                        <Link className={SECONDARY} href={matchWithMine(team, teams)}>
+                          <Swords size={14} aria-hidden /> Compare with mine
+                        </Link>
+                        <button
+                          type="button"
+                          className={SECONDARY}
+                          disabled={busy}
+                          onClick={() => copyFriends(team)}
+                        >
+                          <Copy size={14} aria-hidden /> Copy
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ))
         )}
       </Card>
     </>
@@ -209,6 +267,24 @@ function NewTeam({
   );
 }
 
+/** A team's name, size and players. */
+function Summary({ team }: { team: TeamListing }) {
+  const full = team.players.length === TEAM_SIZE;
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <h4 className="min-w-0 break-words font-semibold">{team.name}</h4>
+        <span className={`shrink-0 text-xs ${full ? 'text-emerald-300' : 'text-amber-300'}`}>
+          {team.players.length} of {TEAM_SIZE}
+        </span>
+      </div>
+      <p className="flex-1 text-xs leading-relaxed text-zinc-400">
+        {team.names.join(', ') || 'No players yet'}
+      </p>
+    </>
+  );
+}
+
 function TeamCard({
   team,
   busy,
@@ -221,19 +297,15 @@ function TeamCard({
   onDelete: () => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const full = team.players.length === TEAM_SIZE;
 
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 break-words font-semibold">{team.name}</h3>
-        <span className={`shrink-0 text-xs ${full ? 'text-emerald-300' : 'text-amber-300'}`}>
-          {team.players.length} of {TEAM_SIZE}
-        </span>
-      </div>
-      <p className="flex-1 text-xs leading-relaxed text-zinc-400">
-        {team.names.join(', ') || 'No players yet'}
-      </p>
+      <Summary team={team} />
+      {team.visibility === 'private' && (
+        <p className="flex items-center gap-1.5 text-xs text-zinc-300">
+          <Lock size={12} aria-hidden /> Only you can see this team
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         {confirming ? (
           <>

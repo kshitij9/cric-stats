@@ -4,7 +4,7 @@ import { findIplPlayers } from '@/lib/squad';
 import { TeamError } from '@/lib/team-store';
 import { parseDraft, type TeamDraft } from '@/lib/teams';
 
-/** What the team addresses share. */
+/** What the team, friend and invitation addresses share. */
 
 const MAX_BODY = 4096; // characters; a full team is a few hundred
 
@@ -30,6 +30,13 @@ export async function answer(work: () => Promise<Response>, failure: string): Pr
 /** Who is asking, or null. Where sign-in is off, nobody is signed in. */
 export const viewerId = async (request: Request) => (await currentUser(request))?.id ?? null;
 
+/** Who is asking to see what only someone signed in has. */
+export async function reader(request: Request): Promise<string> {
+  const id = await viewerId(request);
+  if (!id) throw new TeamError(401, 'sign in first');
+  return id;
+}
+
 /** The person making a change, which must come from a page of this app. */
 export async function changer(request: Request): Promise<string> {
   if (!signIn()) {
@@ -42,11 +49,16 @@ export async function changer(request: Request): Promise<string> {
 }
 
 /** The body of a change, which must be declared as JSON. */
-export async function readBody(request: Request): Promise<Record<string, unknown>> {
+export async function readBody(
+  request: Request,
+  what = 'team',
+): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
-  if (type !== 'application/json') throw new TeamError(415, 'send the team as application/json');
+  if (type !== 'application/json') {
+    throw new TeamError(415, `send the ${what} as application/json`);
+  }
   const text = await request.text();
-  if (text.length > MAX_BODY) throw new TeamError(413, 'that is too much to be a team');
+  if (text.length > MAX_BODY) throw new TeamError(413, `that is too much to be a ${what}`);
   try {
     const body: unknown = JSON.parse(text);
     if (body && typeof body === 'object' && !Array.isArray(body)) {
@@ -55,7 +67,7 @@ export async function readBody(request: Request): Promise<Record<string, unknown
   } catch {
     // refused below
   }
-  throw new TeamError(400, 'the team could not be read');
+  throw new TeamError(400, `the ${what} could not be read`);
 }
 
 /** A draft that meets the rules, with only players who have played in the IPL. */

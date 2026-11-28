@@ -21,7 +21,17 @@ const SECTIONS = [
       'Your picture and Google’s access keys are not kept.',
       'A cookie keeps you signed in for up to 30 days after your last visit. Its session is recorded on the server, without your network address or browser.',
       'You can change the name the app shows. Your email address is shown only to you.',
-      'The teams you make are saved under your account. Only you are shown them.',
+      'The teams you make are saved under your account. Only you can change them.',
+    ],
+  },
+  {
+    title: 'Friends',
+    points: [
+      'You become friends only when one of you sends an invitation link and the other accepts it. Nobody can search for you.',
+      'Whoever opens your link and signs in is shown your name before choosing.',
+      'Friends see your name, and your teams apart from any set to “Only me”. They can copy a team they can see, and a copy stays theirs even if you later hide or delete yours.',
+      'Either of you can end it on the Friends screen. What you could see of each other goes at once.',
+      'The app records who is friends with whom, and your invitations: when each was made and who accepted it.',
     ],
   },
   {

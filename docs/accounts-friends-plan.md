@@ -5,10 +5,31 @@ same day.
 
 | Stage | State |
 |---|---|
-| 1. Sign-in | Built 28 November 2026, tested with a stand-in for Google. Not released |
-| 2. Own teams | Built 28 November 2026. Not released |
-| 3. Ready for the public | Built 28 November 2026. Not released |
-| 4. Friends | Not started |
+| 1. Sign-in | Released 28 November 2026 |
+| 2. Own teams | Released 28 November 2026 |
+| 3. Ready for the public | Released 28 November 2026 |
+| 4. Friends | Released 28 November 2026 |
+
+Notes from stage 4:
+
+- An invitation's token follows `#` in the link (`/invite#...`), so it is not
+  sent in any address: logs do not get it, and a messenger's preview cannot use
+  it. The page holds it in the tab while the person signs in. Only its hash is
+  kept. Looking at and accepting an invitation are POSTs.
+- A friend who tries to change a shared team is told only its owner can (403).
+  Everyone else still gets 404.
+- Already friends: a further link says so and is not used up. Pressing Accept
+  twice is harmless.
+- A new team is for friends to see; teams saved before stage 4 become so too. A
+  copy of your own private team is private; a copy of a friend's is a new team of
+  yours, for your friends to see.
+- Waiting invitations can be cancelled.
+- `db/app/003-friends.sql` is applied by `setup.sh`. The limited database role
+  covers its tables without running `web-role.sh` again.
+- To release: back up `cricintell_app`, bring `main` up to date,
+  `./db/app/setup.sh --db cricintell_app`, then
+  `docker compose up -d --build app`.
+- Checks outside the repository: `friends_api.py` 124, `friends_ui.mjs` 97.
 
 Notes from stage 1:
 

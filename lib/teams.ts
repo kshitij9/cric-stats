@@ -14,10 +14,16 @@ export const BOWLERS_NEEDED = 5;
 /** "Bowls regularly": in at least half of this many of a player's latest matches. */
 export const RECENT_MATCHES = 20;
 
+/** Who may see a team besides its owner: their friends, or nobody. */
+export type Visibility = 'friends' | 'private';
+const VISIBILITIES: unknown[] = ['friends', 'private'] satisfies Visibility[];
+
 /** What a person chooses; the rest is added when it is saved. */
 export type TeamDraft = {
   name: string;
   players: string[]; // player IDs, in batting order; up to TEAM_SIZE
+  /** Left out: a new team is for friends to see, and a saved one stays as it was. */
+  visibility?: Visibility;
 };
 
 export type Team = TeamDraft & {
@@ -26,6 +32,9 @@ export type Team = TeamDraft & {
   gender: 'male';
   version: number;
   updated_at: string;
+  visibility: Visibility;
+  /** The friend whose team this is; left out for one of your own. */
+  owner?: { id: string; name: string };
 };
 
 /** A team with enough about its players to list it. */
@@ -74,5 +83,9 @@ export function parseDraft(value: unknown): TeamDraft | { error: string } {
   if (new Set(players).size !== players.length) {
     return { error: 'a player can be in a team only once' };
   }
-  return { name, players: players as string[] };
+  const { visibility } = raw;
+  if (visibility !== undefined && !VISIBILITIES.includes(visibility)) {
+    return { error: 'visibility must be friends or private' };
+  }
+  return { name, players: players as string[], visibility: visibility as Visibility | undefined };
 }

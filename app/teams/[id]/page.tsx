@@ -1,18 +1,27 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Copy, Swords, Users } from 'lucide-react';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState, type FormEvent } from 'react';
 import IplOnly from '@/components/IplOnly';
 import PlayerSearch from '@/components/PlayerSearch';
 import SignedInOnly from '@/components/SignedInOnly';
 import TeamMember from '@/components/TeamMember';
-import { Card, Empty, ErrorNote, Loading, PageHeader, SECONDARY } from '@/components/ui';
+import {
+  Card,
+  Empty,
+  ErrorNote,
+  Loading,
+  PageHeader,
+  SECONDARY,
+  Segmented,
+} from '@/components/ui';
 import { useJson } from '@/hooks/useJson';
 import { useSquad } from '@/hooks/useSquad';
 import { day } from '@/lib/dates';
 import { send } from '@/lib/team-client';
+import { freeName, matchWithMine } from '@/lib/team-names';
 import {
   BOWLERS_NEEDED,
   NAME_LENGTH,
@@ -21,6 +30,8 @@ import {
   type LineUp,
   type Team,
   type TeamDraft,
+  type TeamListing,
+  type Visibility,
 } from '@/lib/teams';
 import type { PlayerRef } from '@/lib/types';
 
@@ -28,8 +39,8 @@ export default function TeamPage() {
   const { id } = useParams<{ id: string }>();
   return (
     <>
-      <PageHeader icon={Users} title="Edit team">
-        List the players in batting order. Every change is saved as you make it.
+      <PageHeader icon={Users} title="Team">
+        Players are listed in batting order. Changes to a team of yours are saved as you make them.
       </PageHeader>
       <Link href="/teams" className={SECONDARY}>
         <ArrowLeft size={14} aria-hidden /> All teams
@@ -47,6 +58,7 @@ function Loader({ id }: { id: string }) {
   const found = useJson<Team>(`/api/teams/${encodeURIComponent(id)}`);
   if (found.error) return <ErrorNote>{found.error}</ErrorNote>;
   if (!found.data) return <Loading />;
+  if (found.data.owner) return <FriendsTeam team={found.data} />;
   return (
     // the franchise copied from, if any, is in the address
     <Suspense fallback={<Loading />}>
@@ -72,7 +84,12 @@ function Editor({ initial }: { initial: Team }) {
   const save = async (change: Partial<TeamDraft>) => {
     if (busy.current) return;
     busy.current = true;
-    const next = { name: team.name, players: team.players, ...change };
+    const next = {
+      name: team.name,
+      players: team.players,
+      visibility: team.visibility,
+      ...change,
+    };
     setShown(next);
     setStatus('saving');
     setError(null);
@@ -131,6 +148,20 @@ function Editor({ initial }: { initial: Team }) {
         title={`${players.length} of ${TEAM_SIZE} players`}
       >
         <Rename key={team.name} name={shown.name} onSave={(name) => save({ name })} />
+        <div className="space-y-1.5">
+          <Segmented<Visibility>
+            label="Who can see it"
+            options={[
+              { value: 'friends', label: 'Me and my friends' },
+              { value: 'private', label: 'Only me' },
+            ]}
+            value={shown.visibility ?? team.visibility}
+            onChange={(visibility) =>
+              visibility && visibility !== team.visibility && save({ visibility })
+            }
+          />
+          <p className="text-[11px] text-zinc-500">Only you can ever change it.</p>
+        </div>
 
         {players.length === 0 ? (
           <Empty>No players yet. Add one below.</Empty>
@@ -177,6 +208,62 @@ function Editor({ initial }: { initial: Team }) {
           matches. Overseas limits and wicketkeepers are not checked, as the data records neither
           nationality nor roles.
         </p>
+      </Card>
+    </>
+  );
+}
+
+/** A friend's team: to look at, copy or match up, not to change. */
+function FriendsTeam({ team }: { team: Team }) {
+  const router = useRouter();
+  const teams = useJson<TeamListing[]>('/api/teams');
+  const { known, error: squadError } = useSquad(team.players);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const copy = async () => {
+    if (!teams.data) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await send<Team>('POST', '/api/teams', {
+        name: freeName(team.name, teams.data),
+        players: team.players,
+      });
+      router.push(`/teams/${made.team_id}`);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      {squadError && <ErrorNote>{squadError}</ErrorNote>}
+      <Card
+        title={team.name}
+        hint={`${team.owner!.name}’s team: ${team.players.length} of ${TEAM_SIZE} players. Copy it to make changes of your own.`}
+      >
+        {team.players.length === 0 ? (
+          <Empty>No players yet.</Empty>
+        ) : (
+          <ol aria-label="Batting order" className="list-decimal space-y-1 pl-6 text-sm">
+            {team.players.map((playerId) => (
+              <li key={playerId}>{known[playerId]?.unique_name ?? '…'}</li>
+            ))}
+          </ol>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {teams.data && (
+            <Link className={SECONDARY} href={matchWithMine(team, teams.data)}>
+              <Swords size={14} aria-hidden /> Compare with mine
+            </Link>
+          )}
+          <button type="button" className={SECONDARY} disabled={busy || !teams.data} onClick={copy}>
+            <Copy size={14} aria-hidden /> Copy to my teams
+          </button>
+        </div>
       </Card>
     </>
   );
