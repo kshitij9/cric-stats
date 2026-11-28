@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import PlayerSearch from '@/components/PlayerSearch';
 import { Card, SECONDARY } from '@/components/ui';
+import WelcomeBanner from '@/components/WelcomeBanner';
 import { useApp } from '@/hooks/useApp';
 import { useJson } from '@/hooks/useJson';
 import { BUMRAH, KOHLI, SHARMA } from '@/lib/defaults';
@@ -75,10 +76,10 @@ export default function Home() {
 
   return (
     <>
+      <WelcomeBanner />
+
       <section className="space-y-3 py-2">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-          What do you want to find out?
-        </h1>
+        <h2 className="text-2xl font-bold tracking-tight">What do you want to find out?</h2>
         <p className="text-sm text-zinc-400">
           Showing <span className="font-semibold text-zinc-100">{label}</span> cricket
           {matches ? ` from ${matches.toLocaleString('en-GB')} matches` : ''}. Switch between the IPL
@@ -168,9 +169,6 @@ export default function Home() {
             </>
           )}
         </div>
-        <p className="text-xs text-zinc-500">
-          Fantasy points and team suggestions are not built yet.
-        </p>
       </Card>
     </>
   );
