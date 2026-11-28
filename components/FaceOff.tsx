@@ -113,7 +113,7 @@ function Table({ data, phase, ground }: { data: Data; phase: PhaseKey; ground: s
               <th className="py-1.5 pr-3 text-left font-semibold">Figure</th>
               {scopes.flatMap((s) =>
                 data.teams.map((t) => (
-                  <th key={`${s.label} ${t.team_id}`} className="px-2 py-1.5 text-right font-semibold">
+                  <th key={`${s.label} ${t.key}`} className="px-2 py-1.5 text-right font-semibold">
                     {t.name}, {s.label}
                   </th>
                 )),
@@ -203,7 +203,7 @@ export default function FaceOff({
           <ul className="grid grid-cols-2 gap-4 text-sm font-semibold" aria-label="Teams">
             {data.teams.map((t, i) => (
               <li
-                key={t.team_id}
+                key={t.key}
                 className={`flex min-w-0 items-center gap-2 ${i === 0 ? 'justify-end text-right' : 'flex-row-reverse justify-end'}`}
               >
                 <span className="min-w-0 break-words">{t.name}</span>

@@ -58,7 +58,7 @@ export default function GroundByGround({
               <span className="block font-normal text-zinc-500">{measure.better} is better</span>
             </th>
             {data.teams.map((t, i) => (
-              <th key={t.team_id} className="w-1/4 px-1 py-2 text-right font-semibold sm:px-3">
+              <th key={t.key} className="w-1/4 px-1 py-2 text-right font-semibold sm:px-3">
                 <span
                   aria-hidden
                   className="mr-1 inline-block size-2.5 rounded-sm"

@@ -45,7 +45,7 @@ export type ByPhase = Record<PhaseKey, TeamFigures>;
 export type FaceOff = {
   venue: VenueRef | null;
   seasons: { choice: SeasonChoice; from: number; to: number };
-  teams: [{ team_id: number; name: string }, { team_id: number; name: string }];
+  teams: [{ key: string; name: string }, { key: string; name: string }];
   /** For each team: its players' figures at every ground, and at the chosen one. */
   sides: [{ all: ByPhase; ground: ByPhase | null }, { all: ByPhase; ground: ByPhase | null }];
   /** Both teams at each ground of the latest season, and at the chosen one. */

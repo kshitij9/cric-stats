@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { parseName, type Account, type Me } from '@/lib/accounts';
 import { appDb } from '@/lib/app-db';
-import { currentUser, signIn } from '@/lib/auth';
+import { currentUser, fromApp, signIn } from '@/lib/auth';
 
 /**
  * GET    /api/me             who is signed in, and whether anyone can be
@@ -42,12 +42,8 @@ async function change(
   work: (user: Account) => Promise<Response>,
 ) {
   try {
-    const set = signIn();
-    if (!set) return refuse(503, 'sign-in is not set up on this server');
-    // a page of another site cannot make this browser claim to be from here
-    if (request.headers.get('origin') !== set.origin) {
-      return refuse(403, 'that can only be done from the app itself');
-    }
+    if (!signIn()) return refuse(503, 'sign-in is not set up on this server');
+    if (!fromApp(request)) return refuse(403, 'that can only be done from the app itself');
     const user = await currentUser(request);
     if (!user) return refuse(401, 'sign in first');
     return await work(user);

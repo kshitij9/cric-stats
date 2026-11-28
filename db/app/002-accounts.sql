@@ -52,3 +52,12 @@ CREATE TABLE IF NOT EXISTS "verification" (
 CREATE INDEX IF NOT EXISTS "session_userId_idx" ON "session" ("userId");
 CREATE INDEX IF NOT EXISTS "account_userId_idx" ON "account" ("userId");
 CREATE INDEX IF NOT EXISTS "verification_identifier_idx" ON "verification" ("identifier");
+
+-- Whose each team is; it goes when they do. Teams made before accounts belong to
+-- nobody, and are shown to nobody until db/app/claim-teams.sh gives them away.
+ALTER TABLE teams ADD COLUMN IF NOT EXISTS owner_id TEXT REFERENCES "user" ("id") ON DELETE CASCADE;
+
+-- a name is taken only among one person's teams
+CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_owner_name
+    ON teams (owner_id, competition, gender, lower(name));
+DROP INDEX IF EXISTS idx_teams_name;

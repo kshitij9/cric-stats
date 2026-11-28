@@ -77,8 +77,8 @@ export default function HeadToHead({
       hint={`Every IPL season and ground. Rows under ${FEW_PAIR_BALLS} balls are faint, and even the longer ones are small samples.`}
     >
       <div className="grid gap-8 lg:grid-cols-2">
-        <Direction key={`${a.team_id}-${b.team_id}`} batting={a} bowling={b} pairs={pairs[0]} />
-        <Direction key={`${b.team_id}-${a.team_id}`} batting={b} bowling={a} pairs={pairs[1]} />
+        <Direction key={`${a.key}-${b.key}`} batting={a} bowling={b} pairs={pairs[0]} />
+        <Direction key={`${b.key}-${a.key}`} batting={b} bowling={a} pairs={pairs[1]} />
       </div>
     </Card>
   );

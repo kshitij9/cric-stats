@@ -16,10 +16,14 @@ using the loader, the SQL or the app's code:
 
 A "complete" first innings is one of 120 legal balls, or ten wickets.
 
-It saves temporary teams (named "zz verify ...") to ask about, and removes them
-again, so give it an app whose team database is a scratch one:
+The franchises' latest line-ups are asked about as such. To reach every player
+it also saves temporary teams (named "zz verify ..."), two at a time, and removes
+them again, so give it an app whose team database is a scratch one, and the
+Cookie header of someone signed in there:
 
-    python3 -B db/etl/verify_matchup.py --app http://127.0.0.1:3003
+    CRICINTELL_COOKIE='cricintell.session_token=...' \
+      python3 -B db/etl/verify_matchup.py --app http://127.0.0.1:3003 \
+      --origin <the app's APP_URL, if not the same>
 
 Exit status 0 means no differences. Standard library only.
 """
@@ -224,7 +228,11 @@ def main():
     ap = argparse.ArgumentParser(description="check the Matchup figures against the source file")
     ap.add_argument("--app", required=True, help="base URL of an app with a scratch team database")
     ap.add_argument("--zip", default=os.path.join(REPO, "db/etl/_etl/cache/ipl_json.zip"))
+    ap.add_argument("--origin", help="the app's APP_URL (default: --app)")
     args = ap.parse_args()
+    cookie = os.environ.get("CRICINTELL_COOKIE")
+    if not cookie:
+        sys.exit("set CRICINTELL_COOKIE to the Cookie header of someone signed in to the app")
     src = Source(args.zip)
     report = Report()
 
@@ -232,7 +240,9 @@ def main():
         url = args.app + path + (f"?{urllib.parse.urlencode(params)}" if params else "")
         request = urllib.request.Request(url, method=method,
                                          data=body and json.dumps(body).encode(),
-                                         headers={"content-type": "application/json"})
+                                         headers={"content-type": "application/json",
+                                                  "cookie": cookie,
+                                                  "origin": (args.origin or args.app).rstrip("/")})
         try:
             with urllib.request.urlopen(request, timeout=120) as r:
                 text = r.read()
@@ -301,28 +311,32 @@ def main():
     # players named but never on the field have no record to check
     report.same("players known to the app", "count", len(everyone), len(known))
 
-    made = []
+    made = {}  # saved and not yet removed, by key
 
     def save(name, players):
         team = call("/api/teams", "POST", {"name": name, "players": players})
-        made.append(team)
+        team["key"] = str(team["team_id"])
+        made[team["key"]] = team
         return team
 
+    def remove(team):
+        if team["key"] in made:
+            call(f"/api/teams/{team['team_id']}", "DELETE", version=team["version"])
+            del made[team["key"]]
+
     try:
-        sides = [save(f"zz verify {s['team']}"[:60],
-                      call("/api/franchises", team=s["team"])["players"])
+        sides = [{"key": f"f:{s['team']}", "name": s["team"],
+                  "players": call("/api/franchises", team=s["team"])["players"]}
                  for s in call("/api/franchises")]
         order = sorted(known.values())
         random.Random(1).shuffle(order)
-        others = [save(f"zz verify players {n}", order[i:i + TEAM])
-                  for n, i in enumerate(range(0, len(order), TEAM))]
-        if len(others) % 2:
-            others.append(sides[0])
+        # elevens that between them hold every player; saved only while asked about
+        elevens = [order[i:i + TEAM] for i in range(0, len(order), TEAM)]
 
         def face_off(a, b, ground, choice):
             venue = ids.get(ground)
             since = latest - RECENT_SEASONS + 1 if choice == "recent" else first
-            params = {"a": a["team_id"], "b": b["team_id"], "seasons": choice,
+            params = {"a": a["key"], "b": b["key"], "seasons": choice,
                       **({"venue": venue} if venue else {})}
             app = call("/api/matchup/faceoff", **params)
             report.same("team v team: seasons", choice, f"{since}-{latest}",
@@ -382,7 +396,7 @@ def main():
 
         def check(a, b, ground):
             venue = ids.get(ground)
-            params = {"a": a["team_id"], "b": b["team_id"], **({"venue": venue} if venue else {})}
+            params = {"a": a["key"], "b": b["key"], **({"venue": venue} if venue else {})}
             app = call("/api/matchup", **params)
             for team, side in zip((a, b), app["sides"]):
                 report.same("matchup: players in order", team["name"], str(team["players"]),
@@ -460,11 +474,17 @@ def main():
                         report.same("meetings", f"{key} {field}", value, got[key][field], tolerance)
 
         # every player at every ground
-        for i in range(0, len(others), 2):
+        for i in range(0, len(elevens), 2):
+            a = save(f"zz verify players {i}", elevens[i])
+            # an odd one out meets a franchise
+            b = (save(f"zz verify players {i + 1}", elevens[i + 1])
+                 if i + 1 < len(elevens) else sides[0])
             for n, ground in enumerate(ids):
-                check(others[i], others[i + 1], ground)
+                check(a, b, ground)
                 # the two choices of seasons in turn
-                face_off(others[i], others[i + 1], ground, ("recent", "all")[n % 2])
+                face_off(a, b, ground, ("recent", "all")[n % 2])
+            remove(a)
+            remove(b)
         # every franchise against every other, with and without a ground
         for i, a in enumerate(sides):
             for b in sides[i + 1:]:
@@ -472,8 +492,8 @@ def main():
                 for choice in ("recent", "all"):
                     face_off(a, b, None, choice)
     finally:
-        for team in made:
-            call(f"/api/teams/{team['team_id']}", "DELETE", version=team["version"])
+        for team in list(made.values()):
+            remove(team)
 
     sys.exit(1 if report.finish() else 0)
 

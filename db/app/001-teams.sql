@@ -15,5 +15,3 @@ CREATE TABLE IF NOT EXISTS teams (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
-CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_name ON teams (competition, gender, lower(name));

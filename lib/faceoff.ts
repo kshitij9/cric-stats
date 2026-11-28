@@ -1,9 +1,9 @@
 import { query } from '@/lib/db';
 import type { ByPhase, FaceOff, PhaseKey, TeamFigures } from '@/lib/faceoff-types';
 import { currentGrounds, seasonRange } from '@/lib/ground';
+import type { MatchSide } from '@/lib/match-sides';
 import type { SeasonChoice } from '@/lib/matchup-types';
 import { battingFigures, bowlingFigures, round } from '@/lib/stats';
-import type { Team } from '@/lib/teams';
 import type { VenueRef } from '@/lib/types';
 
 /**
@@ -113,7 +113,7 @@ const byPhase = (rows: Row[]) =>
   ) as ByPhase;
 
 export async function faceOff(
-  teams: [Team, Team],
+  teams: [MatchSide, MatchSide],
   venue: VenueRef | null,
   choice: SeasonChoice,
 ): Promise<FaceOff> {
@@ -121,7 +121,7 @@ export async function faceOff(
   const ids = [...new Set(teams.flatMap((t) => t.players))];
   const [rows, current] = await Promise.all([counts(ids, from), currentGrounds()]);
 
-  const of = (team: Team) => {
+  const of = (team: MatchSide) => {
     const players = new Set(team.players);
     return rows.filter((r) => players.has(r.player_id));
   };
@@ -133,7 +133,7 @@ export async function faceOff(
   });
   const listed: VenueRef[] = current.map(({ venue_id, name, city }) => ({ venue_id, name, city }));
   if (venue && !listed.some((g) => g.venue_id === venue.venue_id)) listed.push(venue);
-  const named = ({ team_id, name }: Team) => ({ team_id, name });
+  const named = ({ key, name }: MatchSide) => ({ key, name });
 
   return {
     venue,

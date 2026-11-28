@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { currentUser, fromApp, signIn } from '@/lib/auth';
 import { findIplPlayers } from '@/lib/squad';
 import { TeamError } from '@/lib/team-store';
 import { parseDraft, type TeamDraft } from '@/lib/teams';
@@ -7,12 +8,18 @@ import { parseDraft, type TeamDraft } from '@/lib/teams';
 
 const MAX_BODY = 4096; // characters; a full team is a few hundred
 
-export const refuse = (status: number, error: string) => NextResponse.json({ error }, { status });
+// what these addresses say depends on who asks, so nothing may keep it for others
+const PRIVATE = 'private, no-store';
+
+export const refuse = (status: number, error: string) =>
+  NextResponse.json({ error }, { status, headers: { 'cache-control': PRIVATE } });
 
 /** Runs a handler, turning what goes wrong into an answer. */
 export async function answer(work: () => Promise<Response>, failure: string): Promise<Response> {
   try {
-    return await work();
+    const response = await work();
+    response.headers.set('cache-control', PRIVATE);
+    return response;
   } catch (err) {
     if (err instanceof TeamError) return refuse(err.status, err.message);
     console.error(err);
@@ -20,10 +27,21 @@ export async function answer(work: () => Promise<Response>, failure: string): Pr
   }
 }
 
-/**
- * The body of a change. It must be declared as JSON: a page on another site can
- * post plain text here without the browser asking first, but not JSON.
- */
+/** Who is asking, or null. Where sign-in is off, nobody is signed in. */
+export const viewerId = async (request: Request) => (await currentUser(request))?.id ?? null;
+
+/** The person making a change, which must come from a page of this app. */
+export async function changer(request: Request): Promise<string> {
+  if (!signIn()) {
+    throw new TeamError(503, 'teams are switched off: sign-in is not set up on this server');
+  }
+  if (!fromApp(request)) throw new TeamError(403, 'that can only be done from the app itself');
+  const id = await viewerId(request);
+  if (!id) throw new TeamError(401, 'sign in first');
+  return id;
+}
+
+/** The body of a change, which must be declared as JSON. */
 export async function readBody(request: Request): Promise<Record<string, unknown>> {
   const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if (type !== 'application/json') throw new TeamError(415, 'send the team as application/json');

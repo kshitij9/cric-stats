@@ -1,17 +1,20 @@
 import { NextResponse } from 'next/server';
 import { findPlayers } from '@/lib/stats';
-import { answer, checkedDraft, readBody } from '@/lib/team-api';
+import { answer, changer, checkedDraft, readBody, viewerId } from '@/lib/team-api';
 import { createTeam, listTeams } from '@/lib/team-store';
 
 /**
- * GET  /api/teams    every saved team, with its players' names
- * POST /api/teams    { name, players? }   saves a new team
+ * GET  /api/teams    your saved teams, with their players' names; none for a
+ *                    visitor
+ * POST /api/teams    { name, players? }   saves a new team of yours
  *
  * players are IDs in batting order, at most eleven. Teams are men's IPL teams.
  */
-export async function GET() {
+export async function GET(request: Request) {
   return answer(async () => {
-    const teams = await listTeams();
+    const viewer = await viewerId(request);
+    if (!viewer) return NextResponse.json([]);
+    const teams = await listTeams(viewer);
     const players = await findPlayers([...new Set(teams.flatMap((t) => t.players))]);
     return NextResponse.json(
       teams.map((t) => ({
@@ -25,7 +28,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   return answer(async () => {
+    // who is asking comes first: nothing is looked up for someone who may not save
+    const owner = await changer(request);
     const draft = await checkedDraft(await readBody(request));
-    return NextResponse.json(await createTeam(draft), { status: 201 });
+    return NextResponse.json(await createTeam(draft, owner), { status: 201 });
   }, 'could not save the team');
 }

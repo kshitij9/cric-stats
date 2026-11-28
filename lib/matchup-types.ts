@@ -79,7 +79,7 @@ export type MatchupPlayer = SquadPlayer & {
 };
 
 export type Side = {
-  team_id: number;
+  key: string; // see lib/match-sides.ts
   name: string;
   players: MatchupPlayer[]; // in batting order
   missing: number; // saved players no longer in the match data

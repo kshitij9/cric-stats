@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useRef, useState, type FormEvent } from 'react';
 import IplOnly from '@/components/IplOnly';
 import PlayerSearch from '@/components/PlayerSearch';
+import SignedInOnly from '@/components/SignedInOnly';
 import TeamMember from '@/components/TeamMember';
 import { Card, Empty, ErrorNote, Loading, PageHeader, SECONDARY } from '@/components/ui';
 import { useJson } from '@/hooks/useJson';
@@ -34,7 +35,9 @@ export default function TeamPage() {
         <ArrowLeft size={14} aria-hidden /> All teams
       </Link>
       <IplOnly>
-        <Loader key={id} id={id} />
+        <SignedInOnly>
+          <Loader key={id} id={id} />
+        </SignedInOnly>
       </IplOnly>
     </>
   );

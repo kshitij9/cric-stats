@@ -54,10 +54,10 @@ const FEATURES = [
     title: 'Teams',
     question: 'What would my side look like?',
     points: [
-      'Build IPL teams of your own',
+      'Sign in to build IPL teams of your own',
       'Or start from a franchise\u2019s line-up',
       'Set the batting order and check the bowling',
-      'Match two of them up at a ground',
+      'Match them, or any two franchises, at a ground',
       'Follow the rivalry between two franchises',
     ],
     action: 'Build a team',

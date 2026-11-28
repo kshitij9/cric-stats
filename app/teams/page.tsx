@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import IplOnly from '@/components/IplOnly';
+import SignedInOnly from '@/components/SignedInOnly';
 import { Card, Empty, ErrorNote, Loading, PageHeader, PRIMARY, SECONDARY } from '@/components/ui';
 import { useJson } from '@/hooks/useJson';
 import { day } from '@/lib/dates';
@@ -23,14 +24,21 @@ export default function TeamsPage() {
     <>
       <PageHeader icon={Users} title="Teams">
         Put together IPL sides of your own, from scratch or starting from a franchise. They are saved
-        on the server, so every device sees them. With two of them, see how they match up at a
-        ground.
+        to your account, so you can reach them from any device. See how one matches up at a ground
+        against another, or against a franchise.
       </PageHeader>
-      <Link href="/rivalry" className={SECONDARY}>
-        <Swords size={14} aria-hidden /> Franchise rivalries
-      </Link>
+      <div className="flex flex-wrap gap-2">
+        <Link href="/matchup" className={SECONDARY}>
+          <Swords size={14} aria-hidden /> Matchup
+        </Link>
+        <Link href="/rivalry" className={SECONDARY}>
+          Franchise rivalries
+        </Link>
+      </div>
       <IplOnly>
-        <Teams />
+        <SignedInOnly>
+          <Teams />
+        </SignedInOnly>
       </IplOnly>
     </>
   );
@@ -80,16 +88,7 @@ function Teams() {
     <>
       {error && <ErrorNote>{error}</ErrorNote>}
       <NewTeam teams={teams} busy={busy} change={change} />
-      <Card
-        title="Your teams"
-        actions={
-          teams.length >= 2 && (
-            <Link className={PRIMARY} href="/matchup">
-              <Swords size={14} aria-hidden /> Match two teams
-            </Link>
-          )
-        }
-      >
+      <Card title="Your teams">
         {teams.length === 0 ? (
           <Empty>No teams yet. Make one above.</Empty>
         ) : (

@@ -6,7 +6,7 @@ same day.
 | Stage | State |
 |---|---|
 | 1. Sign-in | Built 28 November 2026, tested with a stand-in for Google. Not released |
-| 2. Own teams | Not started |
+| 2. Own teams | Built 28 November 2026. Not released |
 | 3. Ready for the public | Not started |
 | 4. Friends | Not started |
 
@@ -23,6 +23,20 @@ Notes from stage 1:
 - On a phone the header shows an account icon without the name.
 - The privacy page gives no way to contact the owner yet.
 - Teams are unchanged: still open to everyone until stage 2.
+
+Notes from stage 2:
+
+- A side on Matchup is a team number or `f:<franchise>`; the franchise's line-up
+  is read when asked. Two sides of the same name are told apart.
+- A visitor, another person and a team of nobody's all get 404, "there is no such
+  team". A change without a session is refused (401) before anything is looked up.
+- With sign-in off, no team can be read or saved; franchises can still be matched.
+- `visibility` is left for stage 4.
+- `db/app/claim-teams.sh --db NAME --email ADDRESS` gives the ownerless teams to
+  someone who has signed in. It stops if a name clashes with one of theirs.
+- `verify_matchup.py` found no differences in 671,731 values. It now needs the
+  Cookie header of someone signed in to a scratch app, and asks about franchises
+  as such, saving other teams two at a time.
 
 ## Goal
 

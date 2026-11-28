@@ -92,7 +92,7 @@ export default function GroundRecords({ sides, ground }: { sides: Side[]; ground
     >
       <div className="grid gap-8 lg:grid-cols-2">
         {sides.map((side) => (
-          <Team key={side.team_id} side={side} />
+          <Team key={side.key} side={side} />
         ))}
       </div>
     </Card>

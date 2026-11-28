@@ -20,6 +20,7 @@ const SECTIONS = [
       'Your picture and Google’s access keys are not kept.',
       'A cookie keeps you signed in for up to 30 days after your last visit. Its session is recorded on the server, without your network address or browser.',
       'You can change the name the app shows. Your email address is shown only to you.',
+      'The teams you make are saved under your account. Only you are shown them.',
     ],
   },
   {

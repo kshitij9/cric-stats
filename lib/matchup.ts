@@ -7,9 +7,9 @@ import type {
   Pair,
   Side,
 } from '@/lib/matchup-types';
+import type { MatchSide } from '@/lib/match-sides';
 import { squad } from '@/lib/squad';
 import { battingFigures, bowlingFigures, round } from '@/lib/stats';
-import type { Team } from '@/lib/teams';
 import type { VenueRef } from '@/lib/types';
 
 /**
@@ -194,7 +194,7 @@ async function meetings(ids: string[], venueId: string | null): Promise<Pair[]> 
   });
 }
 
-export async function matchup(teams: [Team, Team], venue: VenueRef | null): Promise<Matchup> {
+export async function matchup(teams: [MatchSide, MatchSide], venue: VenueRef | null): Promise<Matchup> {
   const ids = [...new Set(teams.flatMap((t) => t.players))];
   const none = new Map<string, never>();
   const [squads, batting, bowling, pairs] = await Promise.all([
@@ -205,7 +205,7 @@ export async function matchup(teams: [Team, Team], venue: VenueRef | null): Prom
   ]);
 
   const side = (i: 0 | 1): Side => ({
-    team_id: teams[i].team_id,
+    key: teams[i].key,
     name: teams[i].name,
     players: squads[i].map((p) => ({
       ...p,
@@ -218,7 +218,7 @@ export async function matchup(teams: [Team, Team], venue: VenueRef | null): Prom
   });
 
   /** The first side's batters against the second side's bowlers. */
-  const against = (batters: Team, bowlers: Team) => {
+  const against = (batters: MatchSide, bowlers: MatchSide) => {
     const facing = new Set(batters.players);
     const bowling = new Set(bowlers.players);
     return (

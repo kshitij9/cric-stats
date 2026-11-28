@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { signIn } from '@/lib/auth';
+import { fromApp, signIn } from '@/lib/auth';
 
 /**
  * POST /api/auth/sign-in/social     { callbackURL? }   where to go to sign in
@@ -51,8 +51,7 @@ async function handle(request: Request) {
     if (!set) {
       return NextResponse.json({ error: 'sign-in is not set up on this server' }, { status: 503 });
     }
-    // a page of another site cannot make this browser claim to be from here
-    if (request.method === 'POST' && request.headers.get('origin') !== set.origin) {
+    if (request.method === 'POST' && !fromApp(request)) {
       return NextResponse.json(
         { error: 'that can only be done from the app itself' },
         { status: 403 },

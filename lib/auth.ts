@@ -119,6 +119,15 @@ export function signIn() {
   return made;
 }
 
+/**
+ * Whether a change was asked for by a page of this app: a page of another site
+ * cannot make a browser claim to be from here.
+ */
+export const fromApp = (request: Request) => {
+  const set = signIn();
+  return !!set && request.headers.get('origin') === set.origin;
+};
+
 /** Who a request comes from, or null if from nobody signed in. */
 export async function currentUser(request: Request): Promise<Account | null> {
   const session = await signIn()?.auth.api.getSession({ headers: request.headers });

@@ -6,7 +6,7 @@ import { tidyName } from '@/lib/names';
  */
 
 export const TEAM_SIZE = 11;
-export const MAX_TEAMS = 100;
+export const MAX_TEAMS = 20; // for one person
 export const NAME_LENGTH = 60;
 
 /** Fewer than this many regular bowlers and a side may struggle for 20 overs. */

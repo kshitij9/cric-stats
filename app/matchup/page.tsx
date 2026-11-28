@@ -12,6 +12,7 @@ import GroundStars from '@/components/GroundStars';
 import HeadToHead from '@/components/HeadToHead';
 import IplOnly from '@/components/IplOnly';
 import KeyBattles from '@/components/KeyBattles';
+import SignInButton from '@/components/SignInButton';
 import Stale from '@/components/Stale';
 import {
   Card,
@@ -25,21 +26,24 @@ import {
 import VenueSearch from '@/components/VenueSearch';
 import { useJson } from '@/hooks/useJson';
 import { useKept } from '@/hooks/useKept';
+import { useMe } from '@/hooks/useMe';
+import { day } from '@/lib/dates';
 import type { FaceOff as FaceOffData } from '@/lib/faceoff-types';
 import type { CurrentGround, GroundProfile, Matchup, SeasonChoice } from '@/lib/matchup-types';
-import { TEAM_SIZE, type TeamListing } from '@/lib/teams';
+import { franchiseKey, parseSide } from '@/lib/match-sides';
+import { TEAM_SIZE, type Franchise, type TeamListing } from '@/lib/teams';
 
 export default function MatchupPage() {
   return (
     <>
       <PageHeader icon={Swords} title="Matchup">
-        Set two of your teams against each other: which side has batted and bowled better, who has
-        had the better of whom, and how a ground plays. These are records of past matches. It does
-        not predict a result.
+        Set two sides against each other, your own teams or the franchises&rsquo; latest line-ups:
+        which has batted and bowled better, who has had the better of whom, and how a ground plays.
+        These are records of past matches. It does not predict a result.
       </PageHeader>
       <div className="flex flex-wrap gap-2">
         <Link href="/teams" className={SECONDARY}>
-          <ArrowLeft size={14} aria-hidden /> All teams
+          <ArrowLeft size={14} aria-hidden /> Your teams
         </Link>
         <Link href="/rivalry" className={SECONDARY}>
           Franchise rivalries
@@ -57,10 +61,15 @@ export default function MatchupPage() {
 
 type Choice = { a: string; b: string; ground: string; seasons: SeasonChoice };
 
+/** Something that can be put on a side; `version` changes when its players may have. */
+type Option = { key: string; label: string; version: string };
+
 function Chosen() {
   const params = useSearchParams();
   const router = useRouter();
+  const { me } = useMe();
   const teams = useJson<TeamListing[]>('/api/teams');
+  const franchises = useJson<Franchise[]>('/api/franchises');
   const grounds = useJson<CurrentGround[]>('/api/matchup/grounds');
 
   const choice: Choice = {
@@ -78,10 +87,28 @@ function Chosen() {
     router.replace(`/matchup?${query}`, { scroll: false });
   };
 
-  // an address may name a team since deleted
-  const find = (id: string) => teams.data?.find((t) => String(t.team_id) === id);
+  const mine: Option[] = (teams.data ?? []).map((t) => ({
+    key: String(t.team_id),
+    label: t.name,
+    version: String(t.version),
+  }));
+  const lineUps: Option[] = (franchises.data ?? []).map((f) => ({
+    key: franchiseKey(f.team),
+    label: `${f.team} (${day(f.last_match)})`,
+    version: f.last_match,
+  }));
+  // an address may name a team since deleted, or somebody else's
+  const find = (key: string) => [...mine, ...lineUps].find((o) => o.key === key);
   const a = find(choice.a);
   const b = choice.b === choice.a ? undefined : find(choice.b);
+  const listed = teams.data !== null && franchises.data !== null;
+  const unseen =
+    listed &&
+    [choice.a, choice.b].some((key) => {
+      const named = parseSide(key);
+      return named !== null && 'team' in named && !find(key);
+    });
+  const asked = a && b ? new URLSearchParams({ a: a.key, b: b.key }).toString() : '';
 
   const profile = useJson<GroundProfile>(
     choice.ground
@@ -92,7 +119,7 @@ function Chosen() {
   const groundOk = choice.ground !== '' && !profile.error;
   const matched = useJson<Matchup>(
     a && b && !profile.loading
-      ? `/api/matchup?a=${a.team_id}&b=${b.team_id}` +
+      ? `/api/matchup?${asked}` +
           (groundOk ? `&venue=${encodeURIComponent(choice.ground)}` : '') +
           // a team changed since must be asked about afresh
           `&v=${a.version}.${b.version}`
@@ -101,7 +128,7 @@ function Chosen() {
 
   const compared = useJson<FaceOffData>(
     a && b && !profile.loading
-      ? `/api/matchup/faceoff?a=${a.team_id}&b=${b.team_id}&seasons=${choice.seasons}` +
+      ? `/api/matchup/faceoff?${asked}&seasons=${choice.seasons}` +
           (groundOk ? `&venue=${encodeURIComponent(choice.ground)}` : '') +
           `&v=${a.version}.${b.version}`
       : null,
@@ -118,41 +145,65 @@ function Chosen() {
       ? [...(grounds.data ?? []), venue]
       : (grounds.data ?? []);
 
-  if (teams.error) return <ErrorNote>{teams.error}</ErrorNote>;
-  if (!teams.data) return <Loading />;
-  if (teams.data.length < 2) {
-    return (
-      <Empty>
-        A matchup needs two teams.
-        <Link className={SECONDARY} href="/teams">
-          Make a team
-        </Link>
-      </Empty>
-    );
-  }
+  if (franchises.error) return <ErrorNote>{franchises.error}</ErrorNote>;
+  if (!franchises.data || (!teams.data && !teams.error)) return <Loading />;
 
-  const shared = a && b ? a.names.filter((_, i) => b.players.includes(a.players[i])) : [];
-  const short = [a, b].flatMap((t) => (t && t.players.length < TEAM_SIZE ? [t] : []));
+  // said of the sides on screen, once they are the ones chosen
+  const chosen = a && b && !records.stale ? (records.data?.sides ?? []) : [];
+  const shared =
+    chosen.length === 2
+      ? chosen[0].players
+          .filter((p) => chosen[1].players.some((q) => q.player_id === p.player_id))
+          .map((p) => p.unique_name)
+      : [];
+  const short = chosen
+    .map((side) => ({ ...side, size: side.players.length + side.missing }))
+    .filter((side) => side.size < TEAM_SIZE);
 
   return (
     <>
       <Card title="Choose">
+        {/* the franchises can still be matched if the saved teams cannot be read */}
+        {teams.error && <ErrorNote>{teams.error}</ErrorNote>}
+        {unseen && (
+          <p className="text-xs text-amber-300">
+            This address names a team that is not there for you to see: it may have been deleted, or
+            belong to someone else.
+            {me?.available && !me.user && ' If it is yours, sign in.'}
+          </p>
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           <TeamSelect
             label="First team"
-            teams={teams.data}
+            mine={mine}
+            lineUps={lineUps}
             value={a}
             taken={b}
             onChange={(id) => choose({ a: id })}
           />
           <TeamSelect
             label="Second team"
-            teams={teams.data}
+            mine={mine}
+            lineUps={lineUps}
             value={b}
             taken={a}
             onChange={(id) => choose({ b: id })}
           />
         </div>
+        {me?.available && !me.user && (
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs text-zinc-400">Sign in to put teams of your own on a side.</p>
+            <SignInButton signInAt={me.signInAt!} quiet />
+          </div>
+        )}
+        {me?.user && teams.data?.length === 0 && (
+          <p className="text-xs text-zinc-400">
+            <Link className="underline hover:text-sky-300" href="/teams">
+              Make a team of your own
+            </Link>{' '}
+            to put it on a side.
+          </p>
+        )}
         <div className="max-w-md">
           <VenueSearch
             label="Ground"
@@ -205,9 +256,9 @@ function Chosen() {
             In both teams: {shared.join(', ')}.
           </p>
         )}
-        {short.map((t) => (
-          <p key={t.team_id} className="text-xs text-amber-300">
-            {t.name} has only {t.players.length} of {TEAM_SIZE} players.
+        {short.map((side) => (
+          <p key={side.key} className="text-xs text-amber-300">
+            {side.name} has only {side.size} of {TEAM_SIZE} players.
           </p>
         ))}
       </Card>
@@ -262,7 +313,7 @@ function Chosen() {
             {records.data.sides.map(
               (side) =>
                 side.missing > 0 && (
-                  <ErrorNote key={side.team_id}>
+                  <ErrorNote key={side.key}>
                     {side.missing} of {side.name}’s players are no longer in the match data. Edit the
                     team.
                   </ErrorNote>
@@ -283,18 +334,30 @@ function Chosen() {
 
 function TeamSelect({
   label,
-  teams,
+  mine,
+  lineUps,
   value,
   taken,
   onChange,
 }: {
   label: string;
-  teams: TeamListing[];
-  value: TeamListing | undefined;
-  taken: TeamListing | undefined; // chosen on the other side
-  onChange: (id: string) => void;
+  mine: Option[];
+  lineUps: Option[];
+  value: Option | undefined;
+  taken: Option | undefined; // chosen on the other side
+  onChange: (key: string) => void;
 }) {
   const id = label.toLowerCase().replace(/\s+/g, '-');
+  const group = (name: string, options: Option[]) =>
+    options.length > 0 && (
+      <optgroup label={name}>
+        {options.map((o) => (
+          <option key={o.key} value={o.key} disabled={o.key === taken?.key}>
+            {o.label}
+          </option>
+        ))}
+      </optgroup>
+    );
   return (
     <div className="min-w-0 space-y-1.5">
       <label htmlFor={id} className="block text-xs text-zinc-400">
@@ -303,15 +366,12 @@ function TeamSelect({
       <select
         id={id}
         className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-sky-500"
-        value={value?.team_id ?? ''}
+        value={value?.key ?? ''}
         onChange={(e) => onChange(e.target.value)}
       >
         <option value="">Choose a team</option>
-        {teams.map((t) => (
-          <option key={t.team_id} value={t.team_id} disabled={t.team_id === taken?.team_id}>
-            {t.name}
-          </option>
-        ))}
+        {group('Your teams', mine)}
+        {group('Franchises, latest line-up', lineUps)}
       </select>
     </div>
   );
