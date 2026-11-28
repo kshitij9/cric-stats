@@ -1,7 +1,7 @@
-/** Saving teams from a page. */
+/** Sending changes from a page. */
 
 /** Sends a change; throws with the server's words if it is refused. */
-export async function send<T>(method: 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) {
+export async function send<T>(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, body?: unknown) {
   let response: Response;
   try {
     response = await fetch(url, {

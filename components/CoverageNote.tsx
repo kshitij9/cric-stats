@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useApp } from '@/hooks/useApp';
 import { useJson } from '@/hooks/useJson';
 import { day } from '@/lib/dates';
@@ -43,6 +44,11 @@ export default function CoverageNote() {
           2018; <span className="text-amber-400">†</span> marks careers that may be incomplete.
         </>
       )}
+      <p className="mt-2">
+        <Link className="underline hover:text-sky-300" href="/privacy">
+          Privacy
+        </Link>
+      </p>
     </footer>
   );
 }

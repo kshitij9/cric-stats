@@ -26,5 +26,6 @@ if [ -z "$exists" ]; then
   pg createdb -U "$PGUSER" "$TARGET" </dev/null
   echo "created database $TARGET"
 fi
-pg psql -X -q -v ON_ERROR_STOP=1 -1 -U "$PGUSER" -d "$TARGET" < db/app/001-teams.sql
+# every file, in the order of their numbers, in one transaction
+cat db/app/[0-9]*.sql | pg psql -X -q -v ON_ERROR_STOP=1 -1 -U "$PGUSER" -d "$TARGET"
 echo "tables in $TARGET are up to date"

@@ -1,3 +1,5 @@
+import { tidyName } from '@/lib/names';
+
 /**
  * Saved teams: their shape and the rules a team must meet. Safe to import from
  * pages.
@@ -59,8 +61,7 @@ const PLAYER_ID = /^[0-9a-f]{8}(-[mf])?$/;
 export function parseDraft(value: unknown): TeamDraft | { error: string } {
   const raw = (value ?? {}) as Record<string, unknown>;
   if (typeof raw.name !== 'string') return { error: 'give the team a name' };
-  // control characters, and runs of spaces, would make look-alike names
-  const name = raw.name.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim();
+  const name = tidyName(raw.name);
   if (!name) return { error: 'give the team a name' };
   if ([...name].length > NAME_LENGTH) {
     return { error: `a name can be at most ${NAME_LENGTH} characters` };

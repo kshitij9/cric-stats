@@ -3,6 +3,7 @@
 import { House, ListOrdered, Scale, UserRound, Users, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import AccountMenu from '@/components/AccountMenu';
 import { Segmented } from '@/components/ui';
 import { useApp } from '@/hooks/useApp';
 import { FORMATS, scopeName } from '@/lib/scope';
@@ -82,6 +83,7 @@ export default function AppHeader() {
               onChange={(v) => v && setFormat(v)}
             />
           )}
+          <AccountMenu />
         </div>
       </div>
     </header>
