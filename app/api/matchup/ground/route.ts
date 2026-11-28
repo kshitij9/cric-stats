@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { findGround, groundProfile } from '@/lib/ground';
 import { answer, refuse } from '@/lib/team-api';
+import { publicData } from '@/lib/public-cache';
 
 /**
  * GET /api/matchup/ground?venue=<venue ID>&seasons=<recent|all>
@@ -8,7 +9,7 @@ import { answer, refuse } from '@/lib/team-api';
  * How the ground plays in the IPL, against the others in the same seasons.
  * What is counted is described in lib/ground.ts.
  */
-export async function GET(request: Request) {
+async function read(request: Request) {
   const params = new URL(request.url).searchParams;
   const seasons = params.get('seasons') ?? 'recent';
   if (seasons !== 'recent' && seasons !== 'all') {
@@ -20,3 +21,5 @@ export async function GET(request: Request) {
     return NextResponse.json(await groundProfile(venue, seasons));
   }, 'could not read the ground');
 }
+
+export const GET = publicData(['venue', 'seasons'], read);

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { findGround } from '@/lib/ground';
 import { franchiseSpans, rivalry } from '@/lib/rivalry';
 import { answer, refuse } from '@/lib/team-api';
+import { publicData } from '@/lib/public-cache';
 
 /**
  * GET /api/rivalry?a=<franchise>&b=<franchise>&venue=<venue ID, optional>
@@ -10,7 +11,7 @@ import { answer, refuse } from '@/lib/team-api';
  * The record between two IPL franchises, their meetings and who did most in
  * them. What counts is described in lib/rivalry.ts.
  */
-export async function GET(request: Request) {
+async function read(request: Request) {
   const params = new URL(request.url).searchParams;
   const a = (params.get('a') ?? '').slice(0, 80);
   const b = (params.get('b') ?? '').slice(0, 80);
@@ -30,3 +31,5 @@ export async function GET(request: Request) {
     return NextResponse.json(await rivalry([a, b], venue, seasons));
   }, 'could not read the rivalry');
 }
+
+export const GET = publicData(['a', 'b', 'venue', 'seasons'], read);

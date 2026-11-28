@@ -11,6 +11,7 @@ const SECTIONS = [
     points: [
       'The app keeps no account or record about you.',
       'Your browser remembers your choices, such as the competition and the players compared. They stay on your device.',
+      'To stop anyone flooding the app, the server counts requests by network address. The count is held in memory only, and is lost when the app restarts.',
     ],
   },
   {
@@ -28,7 +29,7 @@ const SECTIONS = [
     points: [
       'On a server run by the person who runs this app. Visits reach it through Cloudflare.',
       'Nothing about you is sold, used for advertising or tracked by analytics.',
-      'Backup copies are made each night and removed after 30 days.',
+      'Backup copies are made each night and removed after 30 days. A copy kept on a second disk is encrypted.',
     ],
   },
 ];

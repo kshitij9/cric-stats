@@ -12,6 +12,7 @@ import {
 } from '@/lib/stats';
 import { parseScope } from '@/lib/scope';
 import type { Scope } from '@/lib/types';
+import { publicData } from '@/lib/public-cache';
 
 /**
  * GET /api/stats/{type}?id=<player id>&format=<Test|ODI|T20>
@@ -50,7 +51,7 @@ const QUERIES: Record<string, (player: Player, scope: Scope) => Promise<unknown[
 
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
-export async function GET(
+async function read(
   request: Request,
   { params }: { params: Promise<{ type: string }> }
 ) {
@@ -72,3 +73,5 @@ export async function GET(
     return fail(500, 'could not read the statistics');
   }
 }
+
+export const GET = publicData(['id', 'format', 'competition'], read);

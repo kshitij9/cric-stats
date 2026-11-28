@@ -16,6 +16,13 @@ const LONGEST_NAME = 80;
 
 export const franchiseKey = (team: string) => `${FRANCHISE}${team}`;
 
+/** Whether both sides asked for are franchises, which look the same to everyone. */
+export const bothFranchises = (params: URLSearchParams) =>
+  ['a', 'b'].every((name) => {
+    const side = parseSide(params.get(name));
+    return side !== null && 'franchise' in side;
+  });
+
 /** What an address names, or null if it names nothing. */
 export function parseSide(value: string | null): SideRef | null {
   if (!value) return null;

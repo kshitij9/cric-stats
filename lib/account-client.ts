@@ -20,6 +20,7 @@ export async function signOut() {
   } catch {
     throw new Error('could not sign out; try again');
   }
-  // loaded afresh, so that nothing of the account stays on screen
+  // loaded afresh on purpose, so that nothing of the account stays on screen
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign('/');
 }

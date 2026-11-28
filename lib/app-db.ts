@@ -11,7 +11,13 @@ export function appDb(): Pool | null {
   const connectionString = process.env.APP_DATABASE_URL;
   if (!connectionString) return null;
   if (!pool) {
-    pool = new Pool({ connectionString });
+    // everything asked of it is small: anything slow is stuck
+    pool = new Pool({
+      connectionString,
+      max: 10,
+      connectionTimeoutMillis: 5_000,
+      statement_timeout: 5_000,
+    });
     // an idle connection dropped by the server must not stop the app
     pool.on('error', (err) => console.error(err));
   }

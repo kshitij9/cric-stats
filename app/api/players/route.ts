@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { parseCompetition } from '@/lib/scope';
 import { searchPlayers } from '@/lib/search';
+import { publicData } from '@/lib/public-cache';
 
 /** GET /api/players?q=<name or part of it>&gender=<male|female>&competition=<international|ipl> */
-export async function GET(request: Request) {
+async function read(request: Request) {
   const params = new URL(request.url).searchParams;
   const gender = params.get('gender') ?? '';
   if (!['', 'male', 'female'].includes(gender)) {
@@ -21,3 +22,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'could not search players' }, { status: 500 });
   }
 }
+
+export const GET = publicData(['q', 'gender', 'competition'], read);

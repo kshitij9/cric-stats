@@ -86,6 +86,8 @@ function Signed({ user, refresh }: { user: Account; refresh: () => Promise<void>
   const remove = () =>
     change(async () => {
       await send('DELETE', '/api/me');
+      // loaded afresh on purpose, so that nothing of the account stays on screen
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign('/');
     });
 

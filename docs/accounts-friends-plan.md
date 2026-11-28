@@ -7,7 +7,7 @@ same day.
 |---|---|
 | 1. Sign-in | Built 28 November 2026, tested with a stand-in for Google. Not released |
 | 2. Own teams | Built 28 November 2026. Not released |
-| 3. Ready for the public | Not started |
+| 3. Ready for the public | Built 28 November 2026. Not released |
 | 4. Friends | Not started |
 
 Notes from stage 1:
@@ -37,6 +37,24 @@ Notes from stage 2:
 - `verify_matchup.py` found no differences in 671,731 values. It now needs the
   Cookie header of someone signed in to a scratch app, and asks about franchises
   as such, saving other teams two at a time.
+
+Notes from stage 3:
+
+- Next.js 16.4.6, React 19.3.1, and Node 24 in the image (Node 20 is no longer
+  supported). `npm audit` lists nothing in what is shipped.
+- Limits for each address (`proxy.ts`, only for requests through Cloudflare): 120
+  reads at once and 3 a second after; 30 changes, then one in two seconds; the
+  Picks ranking the same as changes. Bodies over 16 KB are refused.
+- A search is given up after 30 s, as is a wait for a database connection. With
+  200 different rankings at once, 149 were given up; the app stayed well.
+- Public answers are kept in memory until a data load, noticed within 30 s.
+- `db/app/web-role.sh` makes the app's database role. It reads the match data
+  named and changes only the teams database's rows. A database newly made, or put
+  in another's place, needs it again; daily loads keep its access (checked).
+- The database listens to its own machine unless `POSTGRES_BIND` says otherwise.
+- `backup.sh --copy` adds an encrypted copy on a second disk.
+- Added beyond the plan: headers that stop other sites framing the app, and the
+  unused image service switched off.
 
 ## Goal
 
@@ -195,18 +213,42 @@ Done when: the checks below pass for owner, friend, stranger and visitor.
 
 ## Release
 
-1. Stages 1 to 3 together, then stage 4.
-2. Back up `cricintell_app`, run `setup.sh`, rebuild the app, sign in, claim the
-   existing teams.
-3. Do not roll back to an image from before accounts while others have teams: it
-   shows and lets anyone edit every team. Switch teams off instead (empty
-   `APP_DATABASE_URL`) until fixed.
+Stages 1 to 3 go together, then stage 4. Not during the nightly data load.
+
+Beforehand:
+
+- In the live `.env`: `APP_URL`, a new `AUTH_SECRET`, `GOOGLE_CLIENT_ID`,
+  `GOOGLE_CLIENT_SECRET`, `WEB_DB_LOGIN`; `POSTGRES_BIND` only if the database is
+  used from another machine.
+- A passphrase file for backups, with the passphrase also kept elsewhere, and a
+  directory on a second disk.
+
+Then, in the live checkout:
+
+1. Back up `cricintell_app`, and tag the running image `pre-accounts`.
+2. Bring `main` up to date.
+3. `./db/app/setup.sh --db cricintell_app`
+4. `./db/app/web-role.sh --data cricket --db cricintell_app` (before the app
+   starts: it signs in as this role).
+5. `docker compose up -d --build app`. This also restarts the database, whose
+   port setting changed.
+6. Sign in, then `./db/app/claim-teams.sh --db cricintell_app --email ...`
+7. Add `--copy ... --passphrase ...` to the nightly backup entry, run it once.
+
+If something goes wrong:
+
+- Accounts or teams: remove `AUTH_SECRET` from `.env` and start the app again;
+  teams are then switched off.
+- Match screens refused by the database: remove `WEB_DB_LOGIN` and start again.
+- Do not go back to an image from before accounts while others have teams: it
+  shows and lets anyone edit every team.
 
 ## Needed from the owner
 
 - A Google Cloud OAuth client, with the public and `localhost` return addresses,
   published to production, with the privacy page linked.
-- The rate limit rule at Cloudflare.
+- The rate limit rule at Cloudflare, in front of the app's own limits: paths
+  starting `/api/`, by address, well above 3 requests a second.
 
 ## Left for later
 

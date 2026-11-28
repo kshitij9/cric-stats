@@ -11,7 +11,9 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
     ports:
-      - "5432:5432"
+      # this machine only: the app reaches it inside Docker. To use it from
+      # elsewhere, set POSTGRES_BIND to the one address to listen on
+      - "${POSTGRES_BIND:-127.0.0.1}:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cricket} -d ${POSTGRES_DB:-cricket}"]
       interval: 5s
@@ -28,9 +30,11 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-cricket}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-cricket}
+      # the app signs in to the database as WEB_DB_LOGIN, a role made by
+      # db/app/web-role.sh that can do little; without it, as the owner
+      DATABASE_URL: postgres://${WEB_DB_LOGIN:-${POSTGRES_USER:-cricket}:${POSTGRES_PASSWORD}}@postgres:5432/${POSTGRES_DB:-cricket}
       # saved teams; create it once with ./db/app/setup.sh --db cricintell_app
-      APP_DATABASE_URL: postgres://${POSTGRES_USER:-cricket}:${POSTGRES_PASSWORD}@postgres:5432/cricintell_app
+      APP_DATABASE_URL: postgres://${WEB_DB_LOGIN:-${POSTGRES_USER:-cricket}:${POSTGRES_PASSWORD}}@postgres:5432/cricintell_app
       # sign-in with Google; leave unset to run without it (see .env.example)
       APP_URL: ${APP_URL:-}
       AUTH_SECRET: ${AUTH_SECRET:-}

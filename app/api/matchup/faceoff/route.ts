@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { chosenSides } from '@/lib/chosen-sides';
 import { faceOff } from '@/lib/faceoff';
 import { findGround } from '@/lib/ground';
+import { bothFranchises } from '@/lib/match-sides';
+import { publicData } from '@/lib/public-cache';
 import { answer, refuse } from '@/lib/team-api';
 
 /**
@@ -12,7 +14,7 @@ import { answer, refuse } from '@/lib/team-api';
  * given. Sides are named as for /api/matchup; what is counted is described in
  * lib/faceoff.ts. No prediction.
  */
-export async function GET(request: Request) {
+async function read(request: Request) {
   const params = new URL(request.url).searchParams;
   const seasons = params.get('seasons') ?? 'recent';
   if (seasons !== 'recent' && seasons !== 'all') {
@@ -25,4 +27,11 @@ export async function GET(request: Request) {
     if (venueId && !venue) return refuse(404, 'no IPL ground with that ID');
     return NextResponse.json(await faceOff(sides, venue, seasons));
   }, 'could not compare the teams');
+}
+
+// two franchises are answered alike to everyone; a saved team only to its owner
+const shared = publicData(['a', 'b', 'venue', 'seasons'], read);
+
+export function GET(request: Request) {
+  return bothFranchises(new URL(request.url).searchParams) ? shared(request, null) : read(request);
 }

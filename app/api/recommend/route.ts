@@ -4,6 +4,7 @@ import { recommend, type Ctx, type Role } from '@/lib/recommend';
 import { parseScope } from '@/lib/scope';
 import { findPlayers, isPlayerId } from '@/lib/stats';
 import type { Scope } from '@/lib/types';
+import { publicData } from '@/lib/public-cache';
 
 /**
  * GET/POST /api/recommend
@@ -127,7 +128,7 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET(request: Request) {
+async function read(request: Request) {
   try {
     const sp = new URL(request.url).searchParams;
     return await handle({
@@ -153,3 +154,23 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'could not run the recommender' }, { status: 500 });
   }
 }
+
+export const GET = publicData(
+  [
+    'role',
+    'format',
+    'competition',
+    'players',
+    'gender',
+    'limit',
+    'min_sample',
+    'venue',
+    'opponent',
+    'bowler',
+    'batter',
+    'opposition',
+    'phase',
+    'innings',
+  ],
+  read,
+);
