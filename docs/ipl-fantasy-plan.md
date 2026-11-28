@@ -52,8 +52,14 @@ Notes from step 3 (brought ahead of step 2):
 - `verify_stats.py` now checks bowling too: none of 62,188 values differed. A
   one-off run over every player who has bowled (8,689 player-and-format pairs,
   615,047 values) found no differences either. 85 browser checks passed.
-- Still to do here: the combined T20 view, and an option to leave out retired
-  players from Picks.
+- Still to do here: the combined T20 view.
+- Picks, 28 November: "Everyone" now ranks only active players unless
+  "Include retired" is chosen. Active means in a side, in that format and
+  competition, in the calendar year of the latest match held or the one before
+  (IPL: 2025 or 2026). Their figures still cover their whole record. A shortlist
+  is not filtered. `active=0` on `/api/recommend` ranks everyone. 125 checks
+  against the database passed (script outside the repository,
+  `active_check.py`). Released 28 November.
 
 ## Goal
 

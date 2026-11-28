@@ -23,11 +23,14 @@ import { publicData } from '@/lib/public-cache';
  *               already names who is meant)
  *   limit       discovery result count (default 10, max 50)
  *   min_sample  discovery: min balls per requested slice (default 40)
+ *   active      discovery: 1 (default) ranks only those who have played in the
+ *               latest calendar year held or the one before; 0 ranks everyone
  */
 
 const PHASES = new Set(['powerplay', 'middle', 'death']);
 const ROLES = new Set<Role>(['batter', 'bowler']);
 const GENDERS = new Set(['male', 'female', '']); // '' => both
+const ACTIVE: Record<string, boolean> = { '': true, '1': true, true: true, '0': false, false: false };
 
 type Parsed = {
   role: Role;
@@ -36,6 +39,7 @@ type Parsed = {
   ctx: Ctx;
   limit: number;
   minSample: number;
+  activeOnly: boolean;
 };
 
 function parseInput(raw: Record<string, unknown>): Parsed | { error: string } {
@@ -82,12 +86,16 @@ function parseInput(raw: Record<string, unknown>): Parsed | { error: string } {
   if (!GENDERS.has(gender)) return { error: `gender must be male, female or any` };
   if (players) gender = '';
 
+  const active = String(raw.active ?? '').trim().toLowerCase();
+  if (!Object.hasOwn(ACTIVE, active)) return { error: 'active must be 1 or 0' };
+
   return {
     role,
     scope,
     players,
     limit,
     minSample,
+    activeOnly: ACTIVE[active],
     ctx: {
       venue: String(c.venue ?? '').trim(),
       opponent,
@@ -139,6 +147,7 @@ async function read(request: Request) {
       gender: sp.get('gender'),
       limit: sp.get('limit'),
       min_sample: sp.get('min_sample'),
+      active: sp.get('active'),
       context: {
         venue: sp.get('venue'),
         opponent: sp.get('opponent'),
@@ -164,6 +173,7 @@ export const GET = publicData(
     'gender',
     'limit',
     'min_sample',
+    'active',
     'venue',
     'opponent',
     'bowler',

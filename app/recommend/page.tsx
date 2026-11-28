@@ -14,6 +14,7 @@ import { scopeName } from '@/lib/scope';
 import type { Coverage, PlayerRef, VenueRef } from '@/lib/types';
 
 type Pool = 'discovery' | 'shortlist';
+type Careers = 'active' | 'all';
 type Phase = 'powerplay' | 'middle' | 'death';
 type Gender = 'male' | 'female' | 'any';
 
@@ -21,6 +22,7 @@ type Answer = {
   role: Role;
   recommendation: string | null;
   caveats: string[];
+  active_since: number | null;
   players: (Ranked | { player_id: string; unique_name: string; data_available: false })[];
 };
 
@@ -62,6 +64,7 @@ function Picks() {
 
   const [role, setRole] = useState<Role>(params.get('role') === 'bowler' ? 'bowler' : 'batter');
   const [pool, setPool] = useState<Pool>('discovery');
+  const [careers, setCareers] = useState<Careers>('active');
   const [gender, setGender] = useState<Gender>('male');
   const [slots, setSlots] = useState<Slot[]>(() =>
     [KOHLI, SHARMA, WILLIAMSON].map((player, key) => ({ key, player })),
@@ -99,6 +102,7 @@ function Picks() {
       query.set('gender', competition === 'ipl' ? 'male' : gender);
       query.set('limit', String(limit));
       query.set('min_sample', String(minSample));
+      if (careers === 'all') query.set('active', '0');
     }
     if (venue) query.set('venue', venue.venue_id);
     if (opponent) query.set('opponent', opponent.player_id);
@@ -163,8 +167,23 @@ function Picks() {
           />
           {pool === 'discovery' ? (
             <>
+              <Segmented<Careers>
+                label="Careers"
+                options={[
+                  { value: 'active', label: 'Active' },
+                  { value: 'all', label: 'Include retired' },
+                ]}
+                value={careers}
+                onChange={(v) => v && setCareers(v)}
+              />
               <p className="text-[11px] text-zinc-500">
-                Everyone with at least 300 balls on record, including players who have retired.
+                {careers === 'all'
+                  ? 'Everyone with at least 300 balls on record, including players who have retired.'
+                  : `Players with at least 300 balls on record who have played ${scopeName(scope)} ${
+                      answer.data?.active_since
+                        ? `since ${answer.data.active_since}`
+                        : 'in the last two calendar years'
+                    }. Their figures still cover their whole record.`}
               </p>
               {competition === 'international' && (
                 <Segmented<Gender>
@@ -358,7 +377,10 @@ function Ranking({ answer }: { answer: Answer }) {
         </Notes>
       )}
       {ranked.length === 0 ? (
-        <Empty>No player has enough data for these choices. Remove one to widen the search.</Empty>
+        <Empty>
+          No player has enough data for these choices. Remove one
+          {answer.active_since ? ', or include retired players,' : ''} to widen the search.
+        </Empty>
       ) : (
         <ol className="space-y-3">
           {ranked.map((p) => (

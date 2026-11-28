@@ -35,7 +35,12 @@ import type { Scope } from '@/lib/types';
  *
  * Discovery mode (no shortlist) only considers players with a real career
  * baseline AND enough balls in every requested slice, so the ranking actually
- * reflects the context rather than career reputation.
+ * reflects the context rather than career reputation. Unless asked for everyone,
+ * it also leaves out those who have not played lately: an active player has been
+ * in a side, in this format and competition, in the calendar year of the latest
+ * match held or the one before. That decides who is ranked, not their figures,
+ * which are still their whole record. Counting from the data rather than from
+ * today keeps the last season's players in before the next one starts.
  */
 
 // strike-rate / economy prior strength, in balls, by slice
@@ -96,7 +101,8 @@ function sliceFloor(key: SliceKey, minSample: number) {
 //
 // $1 format  $2 player IDs  $3 venue  $4 opponent  $5 opposing team's names,
 // lower case (empty => any)  $6 phase  $7 innings  $8 gender  $9 competition
-// $10 minimum career balls (first query only)
+// $10 minimum career balls  $11 active since this date, NULL => any time
+// ($10 and $11: first query only)
 // ---------------------------------------------------------------------------
 
 const slicePredicates = (role: Role): Record<SliceKey, string> => ({
@@ -157,6 +163,10 @@ function sliceSql(role: Role) {
       HAVING COUNT(*) FILTER (WHERE ${counted}) >= $10
     )
     SELECT * FROM balls JOIN players USING (player_id)
+     WHERE $11::date IS NULL OR player_id IN (
+       SELECT mp.player_id
+         FROM match_players mp JOIN matches m ON m.match_id = mp.match_id
+        WHERE m.format = $1 AND m.competition = $9 AND m.date >= $11::date)
   `;
   const events = `
     SELECT ${owner} AS player_id,
@@ -168,6 +178,16 @@ function sliceSql(role: Role) {
     GROUP BY 1
   `;
   return { balls, events };
+}
+
+/** The first year in which having played makes a player active. */
+async function activeFrom({ format, competition }: Scope): Promise<number | null> {
+  const [row] = await query<{ year: number | null }>(
+    `SELECT extract(year FROM max(date))::int - 1 AS year
+       FROM matches WHERE format = $1 AND competition = $2`,
+    [format, competition],
+  );
+  return row?.year ?? null;
 }
 
 type Row = Record<string, unknown>;
@@ -332,13 +352,15 @@ export async function recommend(opts: {
   ctx: Ctx;
   limit: number;
   minSample: number;
+  activeOnly: boolean; // discovery only: a shortlist already names who is meant
 }) {
-  const { role, scope, players, ctx, limit, minSample } = opts;
+  const { role, scope, players, ctx, limit, minSample, activeOnly } = opts;
   const { format, competition } = scope;
   const keys = activeSlices(ctx);
   const discovery = players === null;
 
   const baselineFloor = discovery ? BASELINE_FLOOR : 1;
+  const activeSince = discovery && activeOnly ? await activeFrom(scope) : null;
   const sql = sliceSql(role);
   const params = [
     format,
@@ -353,7 +375,11 @@ export async function recommend(opts: {
   ];
   const run = discovery ? queryWholeFormat : query;
   const [ballRows, eventRows] = await Promise.all([
-    run(sql.balls, [...params, baselineFloor]),
+    run(sql.balls, [
+      ...params,
+      baselineFloor,
+      activeSince === null ? null : `${activeSince}-01-01`,
+    ]),
     run(sql.events, params),
   ]);
   // a player with no wickets simply has no event row
@@ -424,7 +450,11 @@ export async function recommend(opts: {
   }
   if (discovery && keys.length && shown.length < limit) {
     caveats.push(
-      `only ${shown.length} ${role}s have ≥ ${minSample} balls (≥ ${MATCHUP_FLOOR} vs a named opponent) in every requested slice`,
+      `only ${shown.length} ${activeSince === null ? '' : 'active '}${role}s have ≥ ${minSample} balls (≥ ${MATCHUP_FLOOR} vs a named opponent) in every requested slice`,
+    );
+  } else if (activeSince !== null && shown.length < limit) {
+    caveats.push(
+      `only ${shown.length} ${role}s with ≥ ${BASELINE_FLOOR} balls have played since ${activeSince}`,
     );
   }
   if (!discovery && unavailable.length) {
@@ -443,6 +473,7 @@ export async function recommend(opts: {
     format,
     competition,
     mode: discovery ? 'discovery' : 'shortlist',
+    active_since: activeSince,
     context: ctx,
     recommendation: top?.player ?? null,
     recommendation_id: top?.player_id ?? null,
