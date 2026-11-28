@@ -3,6 +3,7 @@ import { Geist } from 'next/font/google';
 import './globals.css';
 import AppHeader from '@/components/AppHeader';
 import CoverageNote from '@/components/CoverageNote';
+import VisitCounter from '@/components/VisitCounter';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -28,6 +29,7 @@ export default function RootLayout({
           {children}
         </main>
         <CoverageNote />
+        <VisitCounter />
       </body>
     </html>
   );

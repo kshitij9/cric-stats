@@ -6,3 +6,11 @@ export const day = (iso: string) =>
     year: 'numeric',
     timeZone: 'UTC',
   });
+
+/** '2026-05-31' as '31 May'. */
+export const shortDay = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  });

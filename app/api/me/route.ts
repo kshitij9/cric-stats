@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { parseName, type Account, type Me } from '@/lib/accounts';
 import { appDb } from '@/lib/app-db';
 import { currentUser, fromApp, signIn } from '@/lib/auth';
+import { isOwner } from '@/lib/owner';
 
 /**
  * GET    /api/me             who is signed in, and whether anyone can be
@@ -26,7 +27,9 @@ export async function GET(request: Request) {
   try {
     const set = signIn();
     if (!set) return send(off);
-    const me: Me = { available: true, signInAt: set.origin, user: await currentUser(request) };
+    const user = await currentUser(request);
+    const me: Me = { available: true, signInAt: set.origin, user };
+    if (isOwner(user)) me.owner = true;
     return send(me);
   } catch (err) {
     if (notSetUp(err)) return send(off);

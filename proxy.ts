@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { CHANGES, counted, RANKINGS, READS, take } from '@/lib/rate-limit';
+import { CHANGES, counted, RANKINGS, READS, take, VISITS } from '@/lib/rate-limit';
 
 /**
  * Stands in front of every /api/ address: refuses oversized requests, and an
@@ -32,10 +32,15 @@ export function proxy(request: NextRequest) {
   if (!address) return NextResponse.next();
   const reads = request.method === 'GET' || request.method === 'HEAD';
   const who = counted(address);
-  const ranking = request.nextUrl.pathname.startsWith('/api/recommend');
+  const { pathname } = request.nextUrl;
+  const ranking = pathname.startsWith('/api/recommend');
+  // only the counting itself: anything else asked of that address counts as usual
+  const visit = pathname === '/api/visit' && request.method === 'POST';
   const wait =
-    take(`${reads ? 'read' : 'change'} ${who}`, reads ? READS : CHANGES) ||
-    (ranking ? take(`ranking ${who}`, RANKINGS) : 0);
+    visit
+      ? take(`visit ${who}`, VISITS)
+      : take(`${reads ? 'read' : 'change'} ${who}`, reads ? READS : CHANGES) ||
+        (ranking ? take(`ranking ${who}`, RANKINGS) : 0);
   if (!wait) return NextResponse.next();
   return refuse(429, 'too many requests; wait a moment and try again', {
     'retry-after': String(wait),

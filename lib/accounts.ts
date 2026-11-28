@@ -13,6 +13,8 @@ export type Me = {
   /** The address sign-in works on; elsewhere, pages send people there. */
   signInAt: string | null;
   user: Account | null;
+  /** true, and only then sent, for who runs the app (lib/owner.ts) */
+  owner?: true;
 };
 
 /** The name asked for, or why it cannot be used. */

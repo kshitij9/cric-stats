@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, Trash2, UserRound } from 'lucide-react';
+import { ChartColumn, LogOut, Trash2, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState, type FormEvent } from 'react';
@@ -48,7 +48,21 @@ function Chosen() {
       </>
     );
   }
-  return <Signed key={me.user.id} user={me.user} refresh={refresh} />;
+  return (
+    <>
+      <Signed key={me.user.id} user={me.user} refresh={refresh} />
+      {me.owner && (
+        <Card title="Running the app">
+          <p className="text-sm text-zinc-400">
+            See how much CricIntell is used. Only you are shown this.
+          </p>
+          <Link className={SECONDARY} href="/usage">
+            <ChartColumn size={14} aria-hidden /> Usage
+          </Link>
+        </Card>
+      )}
+    </>
+  );
 }
 
 function Signed({ user, refresh }: { user: Account; refresh: () => Promise<void> }) {

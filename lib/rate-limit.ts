@@ -16,6 +16,9 @@ export const CHANGES: Rule = { burst: 30, perSecond: 0.5 };
 // the rankings behind Picks, the slowest searches there are, have a further
 // allowance of their own, so one address cannot queue up many of them
 export const RANKINGS: Rule = { burst: 30, perSecond: 0.5 };
+// counting the screens opened has its own, so that it never uses up the
+// allowance for changes
+export const VISITS: Rule = { burst: 60, perSecond: 1 };
 
 const MOST_KEPT = 20_000;
 const allowances = new Map<string, { left: number; at: number }>();

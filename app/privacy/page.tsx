@@ -15,6 +15,14 @@ const SECTIONS = [
     ],
   },
   {
+    title: 'Counting visits',
+    points: [
+      'The app counts, for each day, how many people visit, how often each screen is opened, whether on a phone or a computer, and whether through the public address or the home network. Only these totals are saved, and only the person who runs the app can see them.',
+      'To count a visitor once a day, the server makes a scrambled code from the network address and browser name. It is held in memory only, and thrown away when the day ends or the app restarts. No cookie is used for this.',
+      'If your browser asks sites not to track you (Global Privacy Control or Do Not Track), your visits are not counted.',
+    ],
+  },
+  {
     title: 'When you sign in',
     points: [
       'Google tells the app your name, your email address and an ID for your Google account. These are kept. The app asks for nothing else, and cannot read your mail, files or contacts.',
@@ -38,7 +46,7 @@ const SECTIONS = [
     title: 'Where it is kept',
     points: [
       'On a server run by the person who runs this app. Visits reach it through Cloudflare.',
-      'Nothing about you is sold, used for advertising or tracked by analytics.',
+      'Nothing about you is sold or used for advertising, and the app gives its visit counts to no other company.',
       'Backup copies are made each night and removed after 30 days. A copy kept on a second disk is encrypted.',
     ],
   },
