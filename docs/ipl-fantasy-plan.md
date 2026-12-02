@@ -60,6 +60,11 @@ Notes from step 3 (brought ahead of step 2):
   is not filtered. `active=0` on `/api/recommend` ranks everyone. 125 checks
   against the database passed (script outside the repository,
   `active_check.py`). Released 28 November.
+- Picks, 29 November: "Find a player in this ranking" gives a player's place in
+  the whole field, however many are shown, or says what keeps them out
+  (`find=` on `/api/recommend`). Not shown for a shortlist. 587 checks against
+  the preview and 17 browser checks passed (scripts outside the repository,
+  `find_check.py` and `find_ui.mjs`). On the preview only; not released.
 
 ## Goal
 

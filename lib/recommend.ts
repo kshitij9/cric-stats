@@ -345,6 +345,64 @@ function scoreBowler(r: Row, keys: SliceKey[]) {
 
 // ---------------------------------------------------------------------------
 
+const SITUATION: Record<SliceKey, string> = {
+  matchup: 'against the named player',
+  venue: 'at this ground',
+  opposition: 'against this team',
+  phase: 'in these overs',
+  innings: 'in this innings',
+};
+
+/** Everything that keeps a player out of a discovery ranking, in plain words. */
+function whyUnranked({
+  role,
+  scope,
+  ctx,
+  keys,
+  minSample,
+  activeSince,
+  row,
+  lastMatch,
+}: {
+  role: Role;
+  scope: Scope;
+  ctx: Ctx;
+  keys: SliceKey[];
+  minSample: number;
+  activeSince: number | null;
+  row: Row | undefined; // their balls, if they have any
+  lastMatch: string | undefined;
+}): string[] {
+  const did = role === 'batter' ? 'faced' : 'bowled';
+  if (!row) return [`has not ${did} a ball in ${scopeName(scope)} matches on record`];
+
+  const count = (n: number) => `${n} ${n === 1 ? 'ball' : 'balls'}`;
+  const reasons: string[] = [];
+  if (ctx.gender && row.gender !== ctx.gender) {
+    reasons.push(`is not among the ${ctx.gender === 'male' ? 'men' : 'women'} being ranked`);
+  }
+  const all = num(row.balls_all);
+  if (all < BASELINE_FLOOR) {
+    reasons.push(`has ${did} ${count(all)}; the ranking needs at least ${BASELINE_FLOOR}`);
+  }
+  if (activeSince !== null && lastMatch && lastMatch < `${activeSince}-01-01`) {
+    reasons.push(
+      `has not played since ${lastMatch.slice(0, 4)}; choose “Include retired” to rank them`,
+    );
+  }
+  for (const k of keys) {
+    const n = num(row[`balls_${k}`]);
+    const floor = sliceFloor(k, minSample);
+    // a situation with no balls at all is left out whatever the floor
+    if (n === 0 || n < floor) {
+      reasons.push(
+        `has ${did} ${count(n)} ${SITUATION[k]}; the ranking needs at least ${Math.max(1, floor)}`,
+      );
+    }
+  }
+  return reasons;
+}
+
 export async function recommend(opts: {
   role: Role;
   scope: Scope;
@@ -353,6 +411,7 @@ export async function recommend(opts: {
   limit: number;
   minSample: number;
   activeOnly: boolean; // discovery only: a shortlist already names who is meant
+  find?: Player | null; // discovery only: say where this player stands
 }) {
   const { role, scope, players, ctx, limit, minSample, activeOnly } = opts;
   const { format, competition } = scope;
@@ -421,16 +480,19 @@ export async function recommend(opts: {
     .sort((a, b) => b.score - a.score);
 
   const shown = discovery ? ranked.slice(0, limit) : ranked;
+  // the player asked after may stand anywhere in the field, or not be in it
+  const find = discovery ? (opts.find ?? null) : null;
+  const place = find ? ranked.findIndex((p) => p.player_id === find.player_id) : -1;
   const spans = await careerSpans(
-    shown.map((p) => p.player_id),
+    [...shown.map((p) => p.player_id), ...(find ? [find.player_id] : [])],
     scope,
   );
-  shown.forEach((p, i) =>
+  const placed = (p: (typeof ranked)[number], i: number) =>
     Object.assign(p, {
       rank: i + 1,
       may_be_incomplete: spans.get(p.player_id)?.may_be_incomplete ?? false,
-    }),
-  );
+    });
+  shown.forEach(placed);
 
   const unavailable = scored.filter((p) => !p.data_available).map((p) => p.unique_name);
 
@@ -468,6 +530,31 @@ export async function recommend(opts: {
     return rest;
   };
 
+  let found;
+  if (find) {
+    const who = { player_id: find.player_id, unique_name: find.unique_name, field: ranked.length };
+    if (place >= 0) {
+      found = { ...who, entry: clean(placed(ranked[place], place)), reasons: [] };
+    } else {
+      // their balls with nothing left out, to say what keeps them out
+      const own = [...params];
+      own[1] = [find.player_id];
+      own[7] = ''; // either gender
+      const [row] = await query<Row>(sql.balls, [...own, 1, null]);
+      const reasons = whyUnranked({
+        role,
+        scope,
+        ctx,
+        keys,
+        minSample,
+        activeSince,
+        row,
+        lastMatch: spans.get(find.player_id)?.last_match,
+      });
+      found = { ...who, entry: null, reasons };
+    }
+  }
+
   return {
     role,
     format,
@@ -479,5 +566,6 @@ export async function recommend(opts: {
     recommendation_id: top?.player_id ?? null,
     caveats,
     players: [...shown.map(clean), ...scored.filter((p) => !p.data_available)],
+    ...(found && { found }),
   };
 }

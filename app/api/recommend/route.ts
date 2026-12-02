@@ -25,6 +25,9 @@ import { publicData } from '@/lib/public-cache';
  *   min_sample  discovery: min balls per requested slice (default 40)
  *   active      discovery: 1 (default) ranks only those who have played in the
  *               latest calendar year held or the one before; 0 ranks everyone
+ *   find        discovery: a player ID. Adds `found`: that player's entry and
+ *               rank in the whole ranking, however many are shown, or the
+ *               reasons they are not in it
  */
 
 const PHASES = new Set(['powerplay', 'middle', 'death']);
@@ -40,6 +43,7 @@ type Parsed = {
   limit: number;
   minSample: number;
   activeOnly: boolean;
+  find: string; // player ID, or ''
 };
 
 function parseInput(raw: Record<string, unknown>): Parsed | { error: string } {
@@ -89,6 +93,9 @@ function parseInput(raw: Record<string, unknown>): Parsed | { error: string } {
   const active = String(raw.active ?? '').trim().toLowerCase();
   if (!Object.hasOwn(ACTIVE, active)) return { error: 'active must be 1 or 0' };
 
+  const find = String(raw.find ?? '').trim();
+  if (find && !isPlayerId(find)) return { error: 'find must be a player ID' };
+
   return {
     role,
     scope,
@@ -96,6 +103,7 @@ function parseInput(raw: Record<string, unknown>): Parsed | { error: string } {
     limit,
     minSample,
     activeOnly: ACTIVE[active],
+    find: players ? '' : find, // a shortlist shows everyone on it
     ctx: {
       venue: String(c.venue ?? '').trim(),
       opponent,
@@ -114,16 +122,21 @@ async function handle(raw: Record<string, unknown>) {
   if ('error' in parsed) return bad(parsed.error);
 
   // an unknown ID would otherwise look like a player or ground with no history
-  const { players: ids, ctx } = parsed;
-  const found = await findPlayers([...(ids ?? []), ...(ctx.opponent ? [ctx.opponent] : [])]);
-  const unknown = [...(ids ?? []), ctx.opponent].filter((id) => id && !found.has(id));
+  const { players: ids, ctx, find } = parsed;
+  const named = [...(ids ?? []), ctx.opponent, find].filter(Boolean);
+  const found = await findPlayers(named);
+  const unknown = named.filter((id) => !found.has(id));
   if (unknown.length) return bad(`unknown player: ${unknown.join(', ')}`);
   if (ctx.venue) {
     const venue = await query(`SELECT 1 FROM venues WHERE venue_id = $1`, [ctx.venue]);
     if (!venue.length) return bad('unknown venue ID');
   }
 
-  const out = await recommend({ ...parsed, players: ids?.map((id) => found.get(id)!) ?? null });
+  const out = await recommend({
+    ...parsed,
+    players: ids?.map((id) => found.get(id)!) ?? null,
+    find: find ? found.get(find)! : null,
+  });
   return NextResponse.json(out);
 }
 
@@ -148,6 +161,7 @@ async function read(request: Request) {
       limit: sp.get('limit'),
       min_sample: sp.get('min_sample'),
       active: sp.get('active'),
+      find: sp.get('find'),
       context: {
         venue: sp.get('venue'),
         opponent: sp.get('opponent'),
@@ -174,6 +188,7 @@ export const GET = publicData(
     'limit',
     'min_sample',
     'active',
+    'find',
     'venue',
     'opponent',
     'bowler',

@@ -24,6 +24,13 @@ type Answer = {
   caveats: string[];
   active_since: number | null;
   players: (Ranked | { player_id: string; unique_name: string; data_available: false })[];
+  found?: {
+    player_id: string;
+    unique_name: string;
+    field: number; // how many are ranked, shown or not
+    entry: Ranked | null; // null: not in the ranking
+    reasons: string[]; // why not
+  };
 };
 
 type Slot = { key: number; player: PlayerRef | null };
@@ -79,6 +86,7 @@ function Picks() {
   const [innings, setInnings] = useState('');
   const [limit, setLimit] = useState(10);
   const [minSample, setMinSample] = useState(80);
+  const [sought, setSought] = useState<PlayerRef | null>(null);
 
   const coverage = useJson<Coverage>(`/api/coverage?competition=${competition}`);
   const teams = coverage.data?.teams ?? {};
@@ -112,6 +120,9 @@ function Picks() {
     url = `/api/recommend?${query}`;
   }
   const answer = useJson<Answer>(url, 300);
+  // asked apart, so that searching leaves the ranking in place
+  const seeking = pool === 'discovery' ? sought : null;
+  const search = useJson<Answer>(url && seeking ? `${url}&find=${seeking.player_id}` : null, 300);
 
   const opponentRole = role === 'batter' ? 'bowler' : 'batter';
   const chips = [
@@ -332,6 +343,27 @@ function Picks() {
           {VIEW[role].higherIsBetter ? 'higher' : 'lower'} is better.
         </p>
 
+        {pool === 'discovery' && (
+          <div className="space-y-3">
+            <div className="max-w-md">
+              <PlayerSearch
+                label="Find a player in this ranking"
+                selected={sought}
+                onSelect={setSought}
+                clearable
+              />
+            </div>
+            {seeking &&
+              (search.error ? (
+                <ErrorNote>{search.error}</ErrorNote>
+              ) : !search.data?.found ? (
+                <Loading height="h-12" />
+              ) : (
+                <Found answer={search.data} />
+              ))}
+          </div>
+        )}
+
         {url === null ? (
           <Empty>Add a player to your shortlist, or rank everyone.</Empty>
         ) : answer.error ? (
@@ -339,7 +371,7 @@ function Picks() {
         ) : !answer.data ? (
           <Loading height="h-64" />
         ) : (
-          <Ranking answer={answer.data} />
+          <Ranking answer={answer.data} sought={seeking?.player_id} />
         )}
 
         <details className="text-xs leading-relaxed text-zinc-400">
@@ -358,11 +390,57 @@ function Picks() {
   );
 }
 
-function Ranking({ answer }: { answer: Answer }) {
-  const view = VIEW[answer.role];
-  const ranked = answer.players.filter((p): p is Ranked => p.data_available);
+const rankedIn = (answer: Answer) =>
+  answer.players.filter((p): p is Ranked => p.data_available);
+
+/** The leader's headline figure, which every card's bar is measured against. */
+const leading = (answer: Answer) =>
+  rankedIn(answer)[0]?.predicted[VIEW[answer.role].headline.key] ?? 0;
+
+/** Where the searched player stands: their card too, unless the list has it. */
+function Found({ answer }: { answer: Answer }) {
+  const { player_id, unique_name, field, entry, reasons } = answer.found!;
+  const listed = rankedIn(answer).some((p) => p.player_id === player_id);
+  const role = `${answer.role}${field === 1 ? '' : 's'}`;
+
+  return (
+    <div role="status" className="space-y-3">
+      <div className="rounded-xl border border-amber-400/50 bg-zinc-900 p-3 text-sm">
+        {entry ? (
+          <p>
+            <strong>{unique_name}</strong> is ranked <strong>{entry.rank}</strong> of {field} {role}.
+            {listed && (
+              <a href={`#pick-${player_id}`} className="ml-2 text-sky-400 underline">
+                Show in the list
+              </a>
+            )}
+          </p>
+        ) : (
+          <>
+            <p>
+              <strong>{unique_name}</strong> is not in this ranking. This player:
+            </p>
+            <ul className="mt-1 list-disc pl-5 text-xs text-zinc-400">
+              {reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      {entry && !listed && (
+        <ul>
+          <PickCard p={entry} role={answer.role} best={leading(answer)} sought />
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Ranking({ answer, sought }: { answer: Answer; sought?: string }) {
+  const ranked = rankedIn(answer);
   const unavailable = answer.players.filter((p) => !p.data_available);
-  const best = ranked[0]?.predicted[view.headline.key] ?? 0;
+  const best = leading(answer);
 
   return (
     <>
@@ -384,7 +462,13 @@ function Ranking({ answer }: { answer: Answer }) {
       ) : (
         <ol className="space-y-3">
           {ranked.map((p) => (
-            <PickCard key={p.player_id} p={p} role={answer.role} best={best} />
+            <PickCard
+              key={p.player_id}
+              p={p}
+              role={answer.role}
+              best={best}
+              sought={p.player_id === sought}
+            />
           ))}
         </ol>
       )}

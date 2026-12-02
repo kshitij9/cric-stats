@@ -73,10 +73,12 @@ export default function PickCard({
   p,
   role,
   best,
+  sought,
 }: {
   p: Ranked;
   role: Role;
   best: number; // the leader's headline figure, for the bar
+  sought?: boolean; // the player searched for, marked out
 }) {
   const view = VIEW[role];
   const headline = p.predicted[view.headline.key];
@@ -86,7 +88,8 @@ export default function PickCard({
 
   return (
     <li
-      className={`rounded-2xl border p-4 ${top ? 'border-sky-500 bg-sky-500/10' : 'border-zinc-800 bg-zinc-900'}`}
+      id={`pick-${p.player_id}`}
+      className={`scroll-mt-40 rounded-2xl border p-4 ${top ? 'border-sky-500 bg-sky-500/10' : 'border-zinc-800 bg-zinc-900'} ${sought ? 'ring-2 ring-amber-400' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span
